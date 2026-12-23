@@ -78,7 +78,7 @@ func addExploreCmd(root *cobra.Command) {
 					fmt.Fprintf(cmd.OutOrStdout(), "\nShowing %s@%s (%s)\n", args[0], oneLine(ver.GetVersion()), skillpkg.Digest(content))
 					display := content
 					if skillpkg.IsTarball(content) {
-						if err := skillpkg.Validate(content, skillpkg.DefaultLimits()); err != nil {
+						if err := skillpkg.Validate(content, registryLimits(cmd.Context(), client)); err != nil {
 							fmt.Fprintf(cmd.ErrOrStderr(), "Warning: skipping skill content: %v\n", err)
 							display = nil
 						} else if md, err := skillpkg.ReadSkillMd(content); err == nil {

@@ -53,12 +53,9 @@ publish must use a new --version.`,
 
 			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 
-			limits, err := client.GetLimits(cmd.Context())
-			if err != nil {
-				limits = skillpkg.DefaultLimits()
-			}
-			if limits.MaxPackedBytes > 0 && int64(len(content)) > limits.MaxPackedBytes {
-				return fmt.Errorf("packed skill is %d bytes, server limit is %d", len(content), limits.MaxPackedBytes)
+			// Versions cannot be changed, so do not publish one that install refuses.
+			if err := skillpkg.Validate(content, registryLimits(cmd.Context(), client)); err != nil {
+				return fmt.Errorf("skill cannot be published: %w", err)
 			}
 
 			_, ver, err := client.PublishSkill(cmd.Context(), name, version, description, changelog, tags, content)

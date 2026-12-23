@@ -28,6 +28,7 @@ func WithToken(token string) ClientOption {
 // Client is the skillsctl API client.
 type Client struct {
 	registry skillsctlv1connect.RegistryServiceClient
+	content  skillsctlv1connect.RegistryServiceClient // only for GetSkillContent
 	token    string
 	baseURL  string
 }
@@ -39,18 +40,23 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 		opt(c)
 	}
 
-	httpClient := http.DefaultClient
+	transport := http.DefaultTransport
 	if c.token != "" {
-		httpClient = &http.Client{
-			Transport: &tokenRoundTripper{
-				base:    http.DefaultTransport,
-				token:   c.token,
-				baseURL: baseURL,
-			},
+		transport = &tokenRoundTripper{
+			base:    http.DefaultTransport,
+			token:   c.token,
+			baseURL: baseURL,
 		}
 	}
 
-	c.registry = skillsctlv1connect.NewRegistryServiceClient(httpClient, baseURL)
+	newRegistry := func(content bool) skillsctlv1connect.RegistryServiceClient {
+		httpClient := &http.Client{Transport: limitedTransport{base: transport, content: content}}
+		// Without this option, connect decompresses the body after its size was
+		// limited. net/http still handles gzip, before that.
+		return skillsctlv1connect.NewRegistryServiceClient(httpClient, baseURL, connect.WithAcceptCompression("gzip", nil, nil))
+	}
+	c.registry = newRegistry(false)
+	c.content = newRegistry(true)
 	return c
 }
 
@@ -110,7 +116,7 @@ var ErrDigestMismatch = errors.New("digest mismatch")
 // against the digest the server reports, which catches corruption but not a
 // server that lies about both.
 func (c *Client) GetSkillContent(ctx context.Context, name, version, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
-	resp, err := c.registry.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
+	resp, err := c.content.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
 		Name:    name,
 		Version: version,
 		Digest:  digest,

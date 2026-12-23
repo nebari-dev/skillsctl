@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"path"
 	"strings"
 )
@@ -30,11 +31,13 @@ func Validate(tarball []byte, limits Limits) error {
 	}
 	defer func() { _ = gr.Close() }()
 
-	tr := tar.NewReader(gr)
+	tr := tar.NewReader(limitUnpacked(gr, limits))
 	var (
 		fileCount  int
 		totalBytes int64
 		hasSkillMd bool
+		dirEntries int
+		dirs       = map[string]bool{}
 	)
 	for {
 		hdr, err := tr.Next()
@@ -46,6 +49,21 @@ func Validate(tarball []byte, limits Limits) error {
 		}
 		if err := checkHeader(hdr); err != nil {
 			return err
+		}
+		if limits.MaxFiles > 0 {
+			dir := path.Clean(hdr.Name)
+			if hdr.Typeflag == tar.TypeReg {
+				dir = path.Dir(dir)
+			} else if dirEntries++; dirEntries > limits.MaxFiles { // repeats included
+				return fmt.Errorf("too many directories (limit %d)", limits.MaxFiles)
+			}
+			// Extracting also creates the parents that have no entry of their own.
+			for ; dir != "." && !dirs[dir]; dir = path.Dir(dir) {
+				if len(dirs) == limits.MaxFiles {
+					return fmt.Errorf("too many directories (limit %d)", limits.MaxFiles)
+				}
+				dirs[dir] = true
+			}
 		}
 		if hdr.Typeflag != tar.TypeReg {
 			continue
@@ -76,6 +94,41 @@ func Validate(tarball []byte, limits Limits) error {
 	return nil
 }
 
+// limitUnpacked limits how much of the archive is decompressed. Extended headers
+// can hold a megabyte each, and archive/tar reads any number of them without
+// returning an entry.
+func limitUnpacked(r io.Reader, limits Limits) io.Reader {
+	if limits.MaxTotalBytes <= 0 || limits.MaxFiles <= 0 {
+		return r
+	}
+	const (
+		perEntry = 4 << 10 // headers, a long name, and padding
+		extra    = 1 << 20
+	)
+	if limits.MaxTotalBytes > math.MaxInt64/4 || int64(limits.MaxFiles) > math.MaxInt64/(8*perEntry) {
+		return r // no limit in practice, and the sum below could overflow
+	}
+	entries := 2 * int64(limits.MaxFiles) // files and directories
+	return &unpackedReader{r: r, left: limits.MaxTotalBytes + entries*perEntry + extra}
+}
+
+type unpackedReader struct {
+	r    io.Reader
+	left int64
+}
+
+func (u *unpackedReader) Read(p []byte) (int, error) {
+	if u.left <= 0 {
+		return 0, errors.New("archive is too large when unpacked")
+	}
+	if int64(len(p)) > u.left {
+		p = p[:u.left]
+	}
+	n, err := u.r.Read(p)
+	u.left -= int64(n)
+	return n, err
+}
+
 func checkHeader(hdr *tar.Header) error {
 	switch hdr.Typeflag {
 	case tar.TypeSymlink:
@@ -89,6 +142,9 @@ func checkHeader(hdr *tar.Header) error {
 	name := hdr.Name
 	if strings.HasPrefix(name, "/") {
 		return fmt.Errorf("absolute path %q not allowed", name)
+	}
+	if strings.Contains(name, `\`) { // a path separator on Windows
+		return fmt.Errorf("backslash in path %q not allowed", name)
 	}
 	clean := path.Clean(name)
 	if clean == ".." || strings.HasPrefix(clean, "../") || strings.Contains("/"+clean+"/", "/../") {

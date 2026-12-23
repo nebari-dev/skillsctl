@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 
 	"github.com/nebari-dev/skillsctl/internal/skillpkg"
@@ -24,8 +25,8 @@ func (c *Client) GetLimits(ctx context.Context) (skillpkg.Limits, error) {
 		return skillpkg.Limits{}, fmt.Errorf("limits endpoint returned %d", resp.StatusCode)
 	}
 	var l skillpkg.Limits
-	if err := json.NewDecoder(resp.Body).Decode(&l); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&l); err != nil {
 		return skillpkg.Limits{}, err
 	}
-	return l, nil
+	return l.Clamp(), nil
 }

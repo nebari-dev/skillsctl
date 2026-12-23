@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -90,13 +91,10 @@ installs into the current directory.`,
 				return fmt.Errorf("invalid skill name: resolved path escapes skills directory")
 			}
 
+			limits := registryLimits(cmd.Context(), client)
 			var installedPath string
 			if skillpkg.IsTarball(content) {
-				limits, err := client.GetLimits(cmd.Context())
-				if err != nil {
-					limits = skillpkg.DefaultLimits()
-				}
-				err = installTarball(content, destDir, force, limits)
+				err := installTarball(content, destDir, force, limits)
 				if errors.Is(err, skillpkg.ErrLeftover) {
 					// The new version is installed, so this is not a failure.
 					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v\n", err)
@@ -105,6 +103,9 @@ installs into the current directory.`,
 				}
 				installedPath = destDir
 			} else {
+				if int64(len(content)) > limits.MaxFileBytes {
+					return fmt.Errorf("SKILL.md is %d bytes, the limit is %d", len(content), limits.MaxFileBytes)
+				}
 				if err := installSingleFile(content, destDir); err != nil {
 					return err
 				}
@@ -125,6 +126,16 @@ installs into the current directory.`,
 	installCmd.Flags().BoolVar(&force, "force", false, "Replace an existing skill directory, deleting any local files in it")
 
 	root.AddCommand(installCmd)
+}
+
+// registryLimits returns the limits of the registry, or the defaults if it does
+// not report any.
+func registryLimits(ctx context.Context, client *api.Client) skillpkg.Limits {
+	limits, err := client.GetLimits(ctx)
+	if err != nil {
+		return skillpkg.DefaultLimits()
+	}
+	return limits
 }
 
 func installTarball(content []byte, destDir string, force bool, limits skillpkg.Limits) error {

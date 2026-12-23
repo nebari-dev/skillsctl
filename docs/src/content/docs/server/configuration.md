@@ -47,12 +47,14 @@ Switching an existing server from SQLite to PostgreSQL does not copy its skills.
 |----------|---------|-------------|
 | `LIMITS_MAX_PACKED_BYTES` | `5242880` (5 MB) | Maximum size of the tar.gz uploaded by `skillsctl publish`. |
 | `LIMITS_MAX_TOTAL_BYTES` | `20971520` (20 MB) | Maximum total uncompressed size of all files in a skill package. |
-| `LIMITS_MAX_FILES` | `100` | Maximum number of files in a skill package. |
+| `LIMITS_MAX_FILES` | `100` | Maximum number of files in a skill package. The number of directories has the same limit. |
 | `LIMITS_MAX_FILE_BYTES` | `1048576` (1 MB) | Maximum size of any single file in a skill package. |
 
 A skill uploaded as a single `SKILL.md` must fit in `LIMITS_MAX_FILE_BYTES`. The server also rejects any request that is too large to hold a valid upload. Setting `LIMITS_MAX_PACKED_BYTES` or `LIMITS_MAX_FILE_BYTES` to `0` removes that protection.
 
-The server re-validates every uploaded tarball against these limits and rejects packages that exceed them. It also rejects tarballs that are missing `SKILL.md` at the root, contain symlinks or hardlinks, use absolute paths, or include path components that traverse parent directories.
+The CLI has its own ceilings, and applies them when a server sets a higher limit or none: 50 MiB packed, 200 MiB in total, 1000 files, and 50 MiB for a single file. Skills above them cannot be published or installed with the CLI.
+
+The server re-validates every uploaded tarball against these limits and rejects packages that exceed them. It also rejects tarballs that are missing `SKILL.md` at the root, contain symlinks or hardlinks, use absolute paths, have a backslash in a path, or include path components that traverse parent directories.
 
 The current limits are published at `GET /limits` as JSON:
 
