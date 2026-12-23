@@ -8,22 +8,28 @@ SkillsCtl ships a Helm chart for deploying the registry server to Kubernetes.
 
 - Kubernetes 1.24 or later
 - Helm 3.10 or later
-- A storage class that supports `ReadWriteOnce` (for single-replica) or `ReadWriteMany` (for HA)
+- A storage class backed by block or node-local storage. NFS-based classes such as EFS do not work, even with `ReadWriteOnce`
 
 ## Install
+
+The server refuses to start without an authentication choice, so `values.yaml` must set one of:
+
+- `oidc.issuerURL` and `oidc.clientID`, as in the [production example](#example-production-deployment-with-oidc)
+- `nebariapp.enabled: true` on a [Nebari cluster](/server/nebari/)
+- `server.devMode: true` for evaluation only, which disables authentication
 
 Add the Helm repository and install:
 
 ```bash
 helm repo add nebari https://nebari-dev.github.io/helm-repository/
 helm repo update
-helm install skillsctl nebari/skillsctl
+helm install skillsctl nebari/skillsctl -f values.yaml
 ```
 
 Alternatively, install directly from the OCI registry:
 
 ```bash
-helm install skillsctl oci://quay.io/nebari/charts/skillsctl
+helm install skillsctl oci://quay.io/nebari/charts/skillsctl -f values.yaml
 ```
 
 The default install creates:
@@ -31,7 +37,6 @@ The default install creates:
 - 1 replica
 - A 1Gi `ReadWriteOnce` PVC named `skillsctl-data`
 - No Ingress (you configure external access separately)
-- No OIDC (dev mode - auth disabled)
 
 ## Verify the deployment
 
@@ -42,7 +47,7 @@ kubectl exec -it deploy/skillsctl -- wget -qO- localhost:8080/healthz
 
 ## Configuration values
 
-Pass values with `--set` or a `values.yaml` file (`helm install SkillsCtl nebari/skillsctl -f values.yaml`).
+Pass values with `--set` or a `values.yaml` file (`helm install skillsctl nebari/skillsctl -f values.yaml`).
 
 ### Image
 
@@ -56,9 +61,9 @@ Pass values with `--set` or a `values.yaml` file (`helm install SkillsCtl nebari
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `replicaCount` | `1` | Number of server replicas |
+| `replicaCount` | `1` | Number of server replicas. The chart rejects values above `1`. |
 
-For more than 1 replica, set a `ReadWriteMany` storage class. See [High availability](#high-availability) below.
+See [High availability](#high-availability) for why.
 
 ### Persistence
 
@@ -79,9 +84,9 @@ kubectl delete pvc skillsctl-data
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `oidc.issuerURL` | `""` | OIDC issuer URL. Leave empty for dev mode. |
+| `oidc.issuerURL` | `""` | OIDC issuer URL. If empty, set `server.devMode: true` or use the NebariApp integration. |
 | `oidc.clientID` | `""` | OIDC client ID |
-| `oidc.adminGroup` | `""` | Group name that grants admin access |
+| `oidc.adminGroup` | `skillsctl-admins` | Admin group name. Not used by any operation yet. |
 | `oidc.groupsClaim` | `groups` | JWT claim name containing group membership |
 
 Set `oidc.issuerURL` and `oidc.clientID` to enable authentication. See [Configuration reference](/server/configuration/) for details on OIDC setup.
@@ -92,7 +97,7 @@ Set `oidc.issuerURL` and `oidc.clientID` to enable authentication. See [Configur
 |-------|---------|-------------|
 | `ingress.enabled` | `false` | Create an Ingress resource |
 | `ingress.className` | `""` | Ingress class name |
-| `ingress.hostname` | `""` | Hostname for the Ingress rule |
+| `ingress.hosts` | `skillsctl.example.com` | List of hosts, each with `host` and `paths` |
 | `ingress.tls` | `[]` | TLS configuration |
 
 If you are running on a Nebari cluster, use the [NebariApp integration](/server/nebari/) instead of enabling Ingress.
@@ -123,7 +128,11 @@ oidc:
 ingress:
   enabled: true
   className: nginx
-  hostname: skills.example.com
+  hosts:
+    - host: skills.example.com
+      paths:
+        - path: /
+          pathType: Prefix
   tls:
     - secretName: skillsctl-tls
       hosts:
@@ -131,38 +140,33 @@ ingress:
 ```
 
 ```bash
-helm install SkillsCtl nebari/skillsctl -f values-prod.yaml
+helm install skillsctl nebari/skillsctl -f values-prod.yaml
 ```
 
 ## High availability
 
-SQLite handles concurrent writes through WAL (write-ahead logging) mode and a 5-second busy timeout. Multiple replicas can share a database file when the storage class supports `ReadWriteMany`.
+The server runs as a single replica. Its SQLite database uses WAL mode, which depends on shared memory between processes on one host and [does not work over a network filesystem](https://sqlite.org/wal.html#overview). Several pods sharing a `ReadWriteMany` volume risk lock errors and database corruption, for reads as well as writes, so the chart rejects `replicaCount` above 1.
 
-To run multiple replicas:
+Upgrades replace the pod without starting a second one alongside it, so expect a short interruption. The new pod can still start while the old one is shutting down. If your storage driver supports it, set `persistence.accessMode: ReadWriteOncePod` on a new install to rule that overlap out.
 
-```yaml
-# values-ha.yaml
-replicaCount: 3
+If a node fails, Kubernetes reschedules the pod once the volume can attach elsewhere. Back up the volume to protect against losing it.
 
-persistence:
-  accessMode: ReadWriteMany
-  storageClassName: efs  # or nfs, azurefile, etc.
-  size: 10Gi
-```
+If you followed earlier versions of this page and run several replicas on a `ReadWriteMany` volume:
 
-Write throughput is bounded by SQLite's single-writer model. For a skill registry, this is rarely a bottleneck: reads dominate, and writes (publishing new versions) are infrequent. A 1Gi database stores roughly 50,000 skills at 10KB average content size.
+1. Set `replicaCount: 1` and keep your existing `persistence` values. The volume claim is immutable, so changing its access mode or storage class makes `helm upgrade` fail.
+2. Plan a move to block or node-local storage. That needs a new volume and a copy of the whole data directory, taken while the server is stopped. Copy `skillsctl.db-wal` and `skillsctl.db-shm` along with `skillsctl.db`: recent writes stay in the `-wal` file even after the server exits, and copying the database file alone loses them.
 
 ## Upgrading
 
 ```bash
 helm repo update
-helm upgrade SkillsCtl nebari/skillsctl -f values.yaml
+helm upgrade skillsctl nebari/skillsctl -f values.yaml
 ```
 
 ## Uninstalling
 
 ```bash
-helm uninstall SkillsCtl
+helm uninstall skillsctl
 ```
 
 The PVC is retained due to `helm.sh/resource-policy: keep`. Delete it manually if you want to remove all data.

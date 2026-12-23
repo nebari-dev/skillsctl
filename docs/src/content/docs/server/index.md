@@ -23,4 +23,4 @@ The server is a single Go binary. It uses SQLite for persistence (WAL mode, pure
 - `GET /status` - returns the build version and what the startup seed did, no auth required
 - `POST /skillsctl.v1.RegistryService/*` - ConnectRPC handlers for skill operations
 
-When started without OIDC environment variables, the server runs in dev mode: auth is disabled and a default identity is injected for ownership tracking. This is safe for local development but should not be used in production.
+When started with `DEV_MODE=true` and no OIDC environment variables, the server runs in dev mode: auth is disabled and a default identity is injected for ownership tracking. This is safe for local development but should not be used in production.

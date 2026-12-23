@@ -57,7 +57,7 @@ The CLI is the primary way to interact with the registry. You can also query it 
 
 ## Sources
 
-Each skill has a `source` field. The default source is `internal`, meaning it was published directly to this registry. Skills from external registries or imported from outside the system may have a different source. Admins control which external sources are allowed.
+Each skill has a `source` field. The default source is `internal`, meaning it was published directly to this registry. Skills from external registries or imported from outside the system may have a different source.
 
 ## Next steps
 

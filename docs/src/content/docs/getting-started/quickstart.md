@@ -21,13 +21,14 @@ cd skillsctl
 Start the server:
 
 ```bash
-go run ./backend/cmd/server
+DEV_MODE=true go run ./backend/cmd/server
 ```
 
 You should see output like:
 
 ```
-2026/03/18 10:00:00 auth disabled (no OIDC_ISSUER_URL)
+2026/03/18 10:00:00 WARNING: running in dev mode with authentication disabled
+2026/03/18 10:00:00 seed: seeded skillsctl-usage@0.0.0
 2026/03/18 10:00:00 starting server on :8080 (db: skillsctl.db)
 ```
 
@@ -78,21 +79,22 @@ api_url: http://localhost:8080
 
 ## Test the connection
 
-List available skills (the local server starts empty):
+List available skills:
 
 ```bash
 skillsctl explore
 ```
 
 ```
-No skills found.
+SOURCE    NAME             OWNER        TAGS                 INSTALLS  VERSION
+internal  skillsctl-usage  system:seed  cli,getting-started  0         0.0.0
 ```
 
-That's expected - you're connected and ready to publish your first skill.
+The server seeds the `skillsctl-usage` skill on startup. You're connected and ready to publish your first skill.
 
 ## Dev mode note
 
-When the server starts without OIDC configuration, it runs in dev mode. In dev mode:
+`DEV_MODE=true` runs the server without OIDC. The server refuses to start if neither `DEV_MODE=true` nor OIDC is configured. In dev mode:
 
 - Authentication is disabled - no login required
 - All API operations are allowed without credentials
