@@ -3,6 +3,7 @@ package registry
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"connectrpc.com/connect"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
@@ -78,6 +79,9 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 		if err := skillpkg.Validate(msg.Content, s.limits); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
+	} else if limit := s.limits.MaxFileBytes; limit > 0 && int64(len(msg.Content)) > limit {
+		// Content that is not a tarball is a single SKILL.md.
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("SKILL.md is %d bytes, the limit is %d", len(msg.Content), limit))
 	}
 	if err := skillpkg.CheckFrontmatter(msg.Content, msg.Name); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
