@@ -162,3 +162,79 @@ func TestEraseIgnoresDisconnect(t *testing.T) {
 		t.Errorf("called = %v, log = %s", called, logged.String())
 	}
 }
+
+// Without room for the rewrite, at least the content itself must be erased.
+func TestEraseWithoutRewrite(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "test.db")
+	secrets := []string{"TOPSECRETKEY"}
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrations.Run(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	d := dialect
+	d.Erase = nil
+	repo := sqlstore.New(db, d)
+	publish(t, repo, "1.0.0", strings.Repeat(secrets[0], 2000))
+	unpublish(ctx, t, repo, "1.0.0")
+	if onDisk(t, path, secrets) == 0 {
+		t.Fatal("the secret is not on disk before, so this test proves nothing")
+	}
+
+	expired, cancel := context.WithCancel(ctx) // makes the rewrite fail
+	cancel()
+	if err := erase(expired, db); err == nil {
+		t.Error("want an error, because the rewrite failed")
+	}
+	if onDisk(t, path, secrets) != 0 {
+		t.Error("the secret is still on disk")
+	}
+	if got := pragma(t, db, "user_version"); got != "0" {
+		t.Errorf("user_version = %s, so the rewrite would not be tried again", got)
+	}
+	if got := pragma(t, db, "busy_timeout"); got != busyTimeout {
+		t.Errorf("busy_timeout = %s, want %s", got, busyTimeout)
+	}
+}
+
+func TestEraseRewritesOnce(t *testing.T) {
+	ctx := context.Background()
+	dir := filepath.Join(t.TempDir(), "it's here")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	db, err := Open(filepath.Join(dir, "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	if err := migrations.Run(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	// A rewrite removes the unused pages that a large version leaves.
+	for i, wantUnused := range []bool{false, true} {
+		publish(t, New(db), fmt.Sprintf("1.0.%d", i), strings.Repeat("content", 20000))
+		unpublish(ctx, t, New(db), fmt.Sprintf("1.0.%d", i))
+		if got := pragma(t, db, "freelist_count"); (got != "0") != wantUnused {
+			t.Errorf("unpublish %d: %s unused pages, want some = %v", i, got, wantUnused)
+		}
+	}
+	for name, want := range map[string]string{"user_version": "1", "busy_timeout": busyTimeout, "temp_store_directory": dir} {
+		if got := pragma(t, db, name); got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func pragma(t *testing.T, db *sql.DB, name string) string {
+	t.Helper()
+	var value string
+	if err := db.QueryRowContext(context.Background(), "PRAGMA "+name).Scan(&value); err != nil {
+		t.Fatal(err)
+	}
+	return value
+}

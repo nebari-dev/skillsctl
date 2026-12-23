@@ -416,7 +416,7 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 		// The version is unpublished, whether or not this works or the client
 		// is still waiting.
 		if err := r.dialect.Erase(context.WithoutCancel(ctx), r.db); err != nil {
-			log.Printf("unpublished %q, but its old content remains in the database files for now: %v", u.Name, err)
+			log.Printf("unpublished %q, but old content remains in the database files for now: %v", u.Name, err)
 		}
 	}
 	return slices.DeleteFunc(versions, func(v *skillsctlv1.SkillVersion) bool { return !isTarget(v) }), nil

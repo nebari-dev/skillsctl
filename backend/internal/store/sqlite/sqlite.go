@@ -9,6 +9,7 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"time"
 
 	sqlite "modernc.org/sqlite" // also registers the "sqlite" driver
 
@@ -34,8 +35,11 @@ var dialect = sqlstore.Dialect{
 // erase removes content that was set to NULL from the database files. Open sets
 // secure_delete, so SQLite overwrites what it frees. Two copies can be left: one
 // in the write-ahead log, and stray ones from releases up to 0.3.2, which did
-// not set it. The first erase rewrites the whole file because of those.
+// not set it. The first erase rewrites the whole file because of those. If the
+// rewrite fails, or ctx ends it, the content itself is erased anyway.
 func erase(ctx context.Context, db *sql.DB) error {
+	rewriteCtx := ctx
+	ctx = context.WithoutCancel(ctx)
 	conn, err := db.Conn(ctx)
 	if err != nil {
 		return err
@@ -52,20 +56,21 @@ func erase(ctx context.Context, db *sql.DB) error {
 	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&rewritten); err != nil {
 		return err
 	}
+	var rewriteErr error
 	if rewritten == 0 {
-		if err := rewrite(ctx, conn); err != nil {
-			return fmt.Errorf("rewrite the database: %w", err)
+		if err := rewrite(rewriteCtx, conn); err != nil {
+			rewriteErr = fmt.Errorf("rewrite the database: %w", err)
 		}
 	}
 
 	var busy, logged, copied int
 	if err := conn.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logged, &copied); err != nil {
-		return err
+		return errors.Join(rewriteErr, err)
 	}
 	if busy != 0 { // SQLite does not report this as an error
-		return errors.New("another program is using the database")
+		return errors.Join(rewriteErr, errors.New("another program is using the database"))
 	}
-	return nil
+	return rewriteErr
 }
 
 func rewrite(ctx context.Context, conn *sql.Conn) error {
@@ -94,6 +99,9 @@ func finishErase(ctx context.Context, db *sql.DB) error {
 	if err != nil || !unpublished {
 		return err
 	}
+	// The server does not answer health checks yet, so do not take long.
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
 	return erase(ctx, db)
 }
 
@@ -111,7 +119,7 @@ func OpenRepository(ctx context.Context, path string) (*Repository, error) {
 		return nil, fmt.Errorf("migrate sqlite %s: %w", path, err)
 	}
 	if err := finishErase(ctx, db); err != nil {
-		log.Printf("the content of unpublished versions remains in the database files for now: %v", err)
+		log.Printf("old content of unpublished versions remains in the database files for now: %v", err)
 	}
 	return New(db), nil
 }
