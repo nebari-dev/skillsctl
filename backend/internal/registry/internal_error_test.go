@@ -39,6 +39,8 @@ func (r failingRepo) Unpublish(context.Context, store.Unpublish) ([]*skillsctlv1
 	return nil, r.err
 }
 
+func (r failingRepo) CountInstall(context.Context, string) error { return r.err }
+
 func TestInternalErrorsStayOnTheServer(t *testing.T) {
 	const detail = "dial tcp 10.0.0.5:5432: password authentication failed for user skills"
 	dbErr := errors.New(detail)

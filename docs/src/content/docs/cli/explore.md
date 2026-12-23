@@ -34,10 +34,10 @@ skillsctl explore
 ```
 
 ```
-SOURCE    NAME               OWNER              TAGS         VERSION
-internal  git-conventional   alice@example.com  git,commits  1.2.0
-internal  python-docstrings  bob@example.com    python,docs  0.4.1
-external  k8s-yaml-lint      carol@example.com  kubernetes   0.1.0
+SOURCE    NAME               OWNER              TAGS         VERSION  INSTALLS
+internal  git-conventional   alice@example.com  git,commits  1.2.0    42
+internal  python-docstrings  bob@example.com    python,docs  0.4.1    7
+external  k8s-yaml-lint      carol@example.com  kubernetes   0.1.0    3
 ```
 
 Filter by tag:
@@ -47,8 +47,8 @@ skillsctl explore --tag git
 ```
 
 ```
-SOURCE    NAME              OWNER              TAGS         VERSION
-internal  git-conventional  alice@example.com  git,commits  1.2.0
+SOURCE    NAME              OWNER              TAGS         VERSION  INSTALLS
+internal  git-conventional  alice@example.com  git,commits  1.2.0    42
 ```
 
 Filter by source:
@@ -58,8 +58,8 @@ skillsctl explore --source external
 ```
 
 ```
-SOURCE    NAME           OWNER              TAGS        VERSION
-external  k8s-yaml-lint  carol@example.com  kubernetes  0.1.0
+SOURCE    NAME           OWNER              TAGS        VERSION  INSTALLS
+external  k8s-yaml-lint  carol@example.com  kubernetes  0.1.0    3
 ```
 
 Show details for a skill:
@@ -74,6 +74,7 @@ Description: Enforce conventional commit messages
 Owner:       alice@example.com
 Tags:        git, commits
 Version:     1.2.0
+Installs:    42
 Source:      internal
 
 Versions:
@@ -99,3 +100,11 @@ The registry is empty, or no skills match the given filters. Try `skillsctl expl
 
 **Error: failed to connect to registry: ...**
 The CLI cannot reach the server. Check `skillsctl config get api_url` and verify the server is running.
+
+## Install counts
+
+`INSTALLS` is how many times a skill was downloaded, over all its versions. Reinstalls and automated installs count too, so it is not the number of people who use the skill. The registry doesn't record who installed what.
+
+Reading a skill with `explore show --verbose` doesn't count, but CLI releases up to 0.3.2 can't tell the registry that they only read it, so theirs does.
+
+Counts start at 0 when the server is upgraded from 0.3.2 or older, which didn't count. The CLI shows them once a skill in the list has been installed.

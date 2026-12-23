@@ -78,7 +78,7 @@ type Skill struct {
 	Owner         string                 `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
 	Tags          []string               `protobuf:"bytes,4,rep,name=tags,proto3" json:"tags,omitempty"`
 	LatestVersion string                 `protobuf:"bytes,5,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
-	InstallCount  int64                  `protobuf:"varint,6,opt,name=install_count,json=installCount,proto3" json:"install_count,omitempty"`
+	InstallCount  int64                  `protobuf:"varint,6,opt,name=install_count,json=installCount,proto3" json:"install_count,omitempty"` // downloads of any version, without previews
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	Source        SkillSource            `protobuf:"varint,9,opt,name=source,proto3,enum=skillsctl.v1.SkillSource" json:"source,omitempty"`

@@ -17,7 +17,7 @@ message Skill {
   string owner = 3;
   repeated string tags = 4;
   string latest_version = 5;
-  int64 install_count = 6;
+  int64 install_count = 6; // downloads of any version, without previews
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
   SkillSource source = 9;

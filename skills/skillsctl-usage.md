@@ -109,6 +109,8 @@ skillsctl explore show <name>
 skillsctl explore show <name> --verbose
 ```
 
+Both show how often a skill was installed, unless that is 0 for every skill they show. Reinstalls and CI count too, so it is not the number of users.
+
 ## Installing skills
 
 Install a skill (latest version):

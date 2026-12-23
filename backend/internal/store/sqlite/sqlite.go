@@ -29,7 +29,21 @@ var dialect = sqlstore.Dialect{
 		return "EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value IN (" + placeholders + "))"
 	},
 	IsUniqueViolation: isConstraintViolation,
-	Erase:             erase,
+	NoWait: func(ctx context.Context, conn *sql.Conn) (func(), error) {
+		return setBusyTimeout(ctx, conn, "0")
+	},
+	Erase: erase,
+}
+
+// setBusyTimeout changes how long conn waits for a lock that another program
+// holds. SQLite does not stop waiting when the context ends, and every request
+// waits for the same connection.
+func setBusyTimeout(ctx context.Context, conn *sql.Conn, milliseconds string) (restore func(), err error) {
+	ctx = context.WithoutCancel(ctx)
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout="+milliseconds); err != nil {
+		return nil, err
+	}
+	return func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }, nil
 }
 
 // erase removes content that was set to NULL from the database files. Open sets
@@ -46,11 +60,11 @@ func erase(ctx context.Context, db *sql.DB) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	// Every request waits for this connection, so do not wait long for others.
-	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=1000"); err != nil {
+	restore, err := setBusyTimeout(ctx, conn, "1000")
+	if err != nil {
 		return err
 	}
-	defer func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }()
+	defer restore()
 
 	var rewritten int // user_version is free for applications to use
 	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&rewritten); err != nil {

@@ -31,6 +31,8 @@ type StubRegistryService struct {
 	Versions []*skillsctlv1.SkillVersion
 	// Published is the last publish request received.
 	Published *skillsctlv1.PublishSkillRequest
+	// Downloaded is the last content request received.
+	Downloaded *skillsctlv1.GetSkillContentRequest
 	// UnpublishedVersions is what GetSkill returns for every skill.
 	UnpublishedVersions []*skillsctlv1.SkillVersion
 	// Unpublished is the last unpublish request received.
@@ -86,6 +88,7 @@ func (s *StubRegistryService) UnpublishSkill(_ context.Context, req *connect.Req
 }
 
 func (s *StubRegistryService) GetSkillContent(_ context.Context, req *connect.Request[skillsctlv1.GetSkillContentRequest]) (*connect.Response[skillsctlv1.GetSkillContentResponse], error) {
+	s.Downloaded = req.Msg
 	if s.ContentErr != nil {
 		return nil, s.ContentErr
 	}

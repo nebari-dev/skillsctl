@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -72,7 +73,7 @@ func addExploreCmd(root *cobra.Command) {
 
 			verbose, _ := cmd.Flags().GetBool("verbose")
 			if verbose {
-				content, ver, err := client.GetSkillContent(cmd.Context(), args[0], "", "")
+				content, ver, err := client.PreviewSkillContent(cmd.Context(), args[0])
 				if err != nil {
 					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not fetch content: %v\n", err)
 				} else {
@@ -121,14 +122,24 @@ func printFiles(w io.Writer, tarball []byte) {
 
 func printSkillTable(w io.Writer, skills []*skillsctlv1.Skill) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "SOURCE\tNAME\tOWNER\tTAGS\tVERSION")
+	// Servers up to 0.3.2 always send 0, which does not mean that nobody installs.
+	counted := slices.ContainsFunc(skills, func(s *skillsctlv1.Skill) bool { return s.InstallCount > 0 })
+	header := "SOURCE\tNAME\tOWNER\tTAGS\tVERSION"
+	if counted {
+		header += "\tINSTALLS"
+	}
+	fmt.Fprintln(tw, header)
 	for _, s := range skills {
 		src := "internal"
 		if s.Source == skillsctlv1.SkillSource_SKILL_SOURCE_FEDERATED {
 			src = "external"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s",
 			src, oneLine(s.Name), oneLine(s.Owner), oneLine(strings.Join(s.Tags, ",")), oneLine(s.LatestVersion))
+		if counted {
+			fmt.Fprintf(tw, "\t%d", s.InstallCount)
+		}
+		fmt.Fprintln(tw)
 	}
 	_ = tw.Flush()
 }
@@ -139,6 +150,9 @@ func printSkillDetail(w io.Writer, skill *skillsctlv1.Skill, versions []*skillsc
 	fmt.Fprintf(w, "Owner:       %s\n", oneLine(skill.Owner))
 	fmt.Fprintf(w, "Tags:        %s\n", oneLine(strings.Join(skill.Tags, ", ")))
 	fmt.Fprintf(w, "Version:     %s\n", oneLine(skill.LatestVersion))
+	if skill.InstallCount > 0 {
+		fmt.Fprintf(w, "Installs:    %d\n", skill.InstallCount)
+	}
 
 	src := "internal"
 	if skill.Source == skillsctlv1.SkillSource_SKILL_SOURCE_FEDERATED {
