@@ -26,6 +26,21 @@ var dialect = sqlstore.Dialect{
 		return "EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value IN (" + placeholders + "))"
 	},
 	IsUniqueViolation: isConstraintViolation,
+	Erase:             erase,
+}
+
+// erase copies the write-ahead log into the database file and empties it. The
+// pages that held the content are overwritten with zeros, because Open sets
+// secure_delete.
+func erase(ctx context.Context, db *sql.DB) error {
+	var busy, logged, copied int
+	if err := db.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logged, &copied); err != nil {
+		return err
+	}
+	if busy != 0 { // SQLite does not report this as an error
+		return errors.New("another program is using the database")
+	}
+	return nil
 }
 
 // OpenRepository opens the database at path, runs pending migrations and
@@ -57,6 +72,7 @@ func Open(path string) (*sql.DB, error) {
 		"_pragma=busy_timeout=5000",
 		"_pragma=foreign_keys=ON",
 		"_pragma=synchronous=NORMAL",
+		"_pragma=secure_delete=ON", // see erase
 	}, "&")
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

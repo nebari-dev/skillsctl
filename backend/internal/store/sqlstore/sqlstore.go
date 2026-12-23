@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"slices"
 	"strings"
@@ -46,6 +47,9 @@ type Dialect struct {
 	// IsUniqueViolation reports whether err is a primary key or unique
 	// constraint violation.
 	IsUniqueViolation func(err error) bool
+	// Erase removes content that was set to NULL from the database files. It
+	// runs after the transaction. Nil leaves that to the engine.
+	Erase func(ctx context.Context, db *sql.DB) error
 }
 
 // Repository is a store.Repository backed by an SQL database.
@@ -405,6 +409,13 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit: %w", err)
+	}
+	if r.dialect.Erase != nil {
+		// The version is unpublished, whether or not this works or the client
+		// is still waiting.
+		if err := r.dialect.Erase(context.WithoutCancel(ctx), r.db); err != nil {
+			log.Printf("unpublished %q, but its old content remains in the database files for now: %v", u.Name, err)
+		}
 	}
 	return slices.DeleteFunc(versions, func(v *skillsctlv1.SkillVersion) bool { return !isTarget(v) }), nil
 }
