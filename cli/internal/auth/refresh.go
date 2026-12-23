@@ -23,7 +23,7 @@ var ErrRefreshFailed = errors.New("refresh token grant failed")
 // the OAuth 2.0 refresh_token grant (RFC 6749 §6). On success, returns a new
 // CachedToken with refreshed fields - if the provider returns a rotated
 // refresh token (Keycloak does by default), the new value is used. Endpoint,
-// ClientID, Registry, and a never-rotated refresh expiry are preserved from the
+// ClientID, RevocationEndpoint, Registry, and a never-rotated refresh expiry are preserved from the
 // input.
 //
 // Returns ErrRefreshFailed if the token endpoint rejects the grant.
@@ -81,13 +81,14 @@ func RefreshIDToken(ctx context.Context, tok *CachedToken) (*CachedToken, error)
 	}
 
 	return &CachedToken{
-		IDToken:       body.IDToken,
-		Expiry:        exp,
-		RefreshToken:  newRefresh,
-		RefreshExpiry: newRefreshExpiry,
-		TokenEndpoint: tok.TokenEndpoint,
-		ClientID:      tok.ClientID,
-		Registry:      tok.Registry,
+		IDToken:            body.IDToken,
+		Expiry:             exp,
+		RefreshToken:       newRefresh,
+		RefreshExpiry:      newRefreshExpiry,
+		TokenEndpoint:      tok.TokenEndpoint,
+		ClientID:           tok.ClientID,
+		RevocationEndpoint: tok.RevocationEndpoint,
+		Registry:           tok.Registry,
 	}, nil
 }
 

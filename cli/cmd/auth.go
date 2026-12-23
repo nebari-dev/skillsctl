@@ -42,8 +42,13 @@ and exits successfully without writing credentials.`,
 	}
 
 	logoutCmd := &cobra.Command{
-		Use:     "logout",
-		Short:   "Remove cached credentials",
+		Use:   "logout",
+		Short: "Log out and revoke the refresh token",
+		Long: `Delete the cached credentials, and ask the identity provider to revoke the
+refresh token so that a copy of it stops working.
+
+If the provider can't be reached or doesn't support this, you are still logged
+out on this machine and the command prints a warning.`,
 		Example: `  skillsctl auth logout`,
 		RunE:    runAuthLogout,
 	}
@@ -100,13 +105,14 @@ func runAuthLogin(cmd *cobra.Command, _ []string) error {
 	}
 	path := resolveCredentialsPath()
 	tok := &auth.CachedToken{
-		IDToken:       result.IDToken,
-		Expiry:        result.Expiry,
-		RefreshToken:  result.RefreshToken,
-		RefreshExpiry: result.RefreshExpiry,
-		TokenEndpoint: result.TokenEndpoint,
-		ClientID:      result.ClientID,
-		Registry:      registry,
+		IDToken:            result.IDToken,
+		Expiry:             result.Expiry,
+		RefreshToken:       result.RefreshToken,
+		RefreshExpiry:      result.RefreshExpiry,
+		TokenEndpoint:      result.TokenEndpoint,
+		ClientID:           result.ClientID,
+		RevocationEndpoint: result.RevocationEndpoint,
+		Registry:           registry,
 	}
 	if err := auth.SaveToken(path, tok); err != nil {
 		return fmt.Errorf("save credentials: %w", err)
@@ -142,7 +148,11 @@ func runAuthStatus(cmd *cobra.Command, _ []string) error {
 
 func runAuthLogout(cmd *cobra.Command, _ []string) error {
 	path := resolveCredentialsPath()
-	auth.DeleteToken(path)
+	tok, _ := auth.LoadTokenRaw(path)
+	auth.DeleteToken(path) // first, in case the user interrupts the request
+	if err := auth.Revoke(cmd.Context(), tok); err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: the refresh token was not revoked: %s. A copy of it keeps working until it expires.\n", oneLine(err.Error()))
+	}
 	fmt.Fprintln(cmd.OutOrStdout(), "Logged out")
 	return nil
 }
