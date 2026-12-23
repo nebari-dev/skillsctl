@@ -122,6 +122,14 @@ If you are running on a Nebari cluster, use the [NebariApp integration](/server/
 
 Helm merges your values into these defaults, so setting `podSecurityContext: {}` changes nothing. To remove a key, set it to `null`. See [OpenShift](#openshift) for an example.
 
+### Resources
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `resources` | 64Mi memory requested, 512Mi memory limit | Container resources |
+
+Raise the memory limit if you raise the [upload limits](/server/configuration/#upload-limits) or expect many large publishes and downloads at once: about 30 parallel downloads of maximum-size skills need close to 512Mi. To run without a limit, set `resources.limits.memory` to `null`.
+
 ### Private CA
 
 | Value | Default | Description |

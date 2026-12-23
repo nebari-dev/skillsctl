@@ -93,18 +93,28 @@ func main() {
 
 	handler := server.New(repo, validator, authCfg, server.WithLimits(limits), server.WithSeedStatus(buildVersion, seedStatus))
 
-	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           handler.Handler(),
-		ReadHeaderTimeout: 10 * time.Second,
-		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
-		IdleTimeout:       120 * time.Second,
-	}
+	srv := newHTTPServer(":"+port, handler.Handler())
 
 	log.Printf("starting server on :%s (db: %s)", port, dbCfg)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("server failed: %v", err)
+	}
+}
+
+// maxHeaderBytes leaves room for a token that lists many groups. The token is
+// parsed before its signature is checked, so anyone can make the server parse
+// this much. Go's default is 1 MB.
+const maxHeaderBytes = 32 << 10
+
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		MaxHeaderBytes:    maxHeaderBytes,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 }
 
