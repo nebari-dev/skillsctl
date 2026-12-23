@@ -319,6 +319,8 @@ func TestOpenRepository_Errors(t *testing.T) {
 		{name: "malformed key=value string", cfg: Config{URL: "host=h password=hunter2 port=x"}, wantErr: "parse postgres URL"},
 		{name: "spaces around the equals sign", cfg: Config{URL: "host=h password = hunter2 port=x"}, wantErr: "parse postgres URL"},
 		{name: "missing CA file", cfg: Config{URL: "postgres://user:hunter2@host/db?sslmode=verify-full&sslrootcert=/missing/ca.crt"}, wantErr: "/missing/ca.crt"},
+		{name: "empty CA file before the password", cfg: Config{URL: "host=h sslmode=verify-full sslrootcert= password=hunter2"}, wantErr: "invalid connection string"},
+		{name: "empty key file before the password", cfg: Config{URL: "host=h sslmode=verify-full sslcert=/missing/tls.crt sslkey= password=hunter2"}, wantErr: "invalid connection string"},
 		{name: "unreachable server", cfg: Config{URL: unreachable}, wantErr: "connect to postgres"},
 		{name: "invalid prefix", cfg: Config{URL: unreachable, TablePrefix: `x"; DROP`}, wantErr: "invalid table prefix"},
 	}

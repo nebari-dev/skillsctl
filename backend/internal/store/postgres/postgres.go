@@ -45,9 +45,10 @@ func OpenRepository(ctx context.Context, cfg Config) (*sqlstore.Repository, erro
 	}
 	connCfg, err := pgx.ParseConfig(cfg.URL)
 	if err != nil {
-		// A certificate file named in the URL could not be read.
+		// A certificate file named in the URL could not be read. With an empty
+		// "sslrootcert= password=x", pgx takes the next setting as the path.
 		var fileErr *fs.PathError
-		if errors.As(err, &fileErr) {
+		if errors.As(err, &fileErr) && !strings.Contains(fileErr.Path, "=") {
 			return nil, fmt.Errorf("parse postgres URL: %w", fileErr)
 		}
 		// The pgx error quotes the string and can miss the password in it.
