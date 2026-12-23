@@ -7,4 +7,5 @@ updates:
       interval: weekly
     groups:
       actions:
-        patterns: ["*"]
+        # Major versions come as separate PRs: CI does not run release.yml.
+        update-types: [minor, patch]

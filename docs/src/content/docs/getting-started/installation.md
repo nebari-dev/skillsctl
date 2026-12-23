@@ -83,12 +83,13 @@ skillsctl version 0.1.7
 
 ## Verify a release
 
-Releases after 0.2.4 carry build provenance attestations, which show that an artifact was built by this repository's release workflow. With the [GitHub CLI](https://cli.github.com/) installed and logged in, download an archive from the [releases page](https://github.com/nebari-dev/skillsctl/releases) and run:
+Releases after 0.2.4 carry build provenance attestations, which show that this repository's release workflow built an artifact, and from which tag. With the [GitHub CLI](https://cli.github.com/) installed and logged in, download an archive from the [releases page](https://github.com/nebari-dev/skillsctl/releases) and run:
 
 ```bash
 gh attestation verify skillsctl_<version>_linux_amd64.tar.gz \
   --repo nebari-dev/skillsctl \
-  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml
+  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
 ```
 
 The server image can be checked the same way:
@@ -96,7 +97,8 @@ The server image can be checked the same way:
 ```bash
 gh attestation verify oci://ghcr.io/nebari-dev/skillsctl-backend:<version> \
   --repo nebari-dev/skillsctl \
-  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml
+  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
 ```
 
 ## Shell completion

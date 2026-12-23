@@ -2,8 +2,12 @@
 set -e
 
 REPO="nebari-dev/skillsctl"
-INSTALL_DIR="/usr/local/bin"
-FALLBACK_DIR="$HOME/.local/bin"
+if [ -n "${INSTALL_DIR:-}" ]; then
+  FALLBACK_DIR="$INSTALL_DIR" # asked for this directory, so use no other
+else
+  INSTALL_DIR="/usr/local/bin"
+  FALLBACK_DIR="$HOME/.local/bin"
+fi
 
 # Detect OS
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')

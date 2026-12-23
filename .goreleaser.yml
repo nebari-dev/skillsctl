@@ -78,3 +78,7 @@ brews:
       bin.install "skillsctl"
     test: |
       system "#{bin}/skillsctl", "--version"
+
+release:
+  # Lets a failed release job be run again after the archives were uploaded.
+  replace_existing_artifacts: true
