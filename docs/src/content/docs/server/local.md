@@ -51,6 +51,7 @@ The examples on this page set `DEV_MODE=true`, which runs the server without OID
 - Authentication is disabled - all requests are accepted
 - A default user identity is injected so ownership tracking works
 - No credentials are needed to publish or install skills
+- The server only listens on `127.0.0.1`. Set `LISTEN_HOST=0.0.0.0` to let other machines connect. Anyone who can reach the server can then publish skills.
 
 Dev mode is useful for local development and evaluation. Do not run dev mode in production.
 
@@ -86,12 +87,14 @@ Run with a local volume for the database:
 ```bash
 docker run -d \
   --name SkillsCtl \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -v skillsctl-data:/data \
   -e DB_PATH=/data/skillsctl.db \
   -e DEV_MODE=true \
   ghcr.io/nebari-dev/skillsctl-backend:latest
 ```
+
+The container accepts connections from everywhere, so the example publishes the port on `127.0.0.1` only. Keep that while you use dev mode.
 
 The container runs as UID 65534 (non-root). Mount the volume at a path writable by that user, or pre-create the directory with appropriate permissions.
 
@@ -110,7 +113,7 @@ services:
   skillsctl:
     image: ghcr.io/nebari-dev/skillsctl-backend:latest
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - skillsctl-data:/data
     environment:

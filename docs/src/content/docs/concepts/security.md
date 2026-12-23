@@ -68,7 +68,7 @@ The fundamental trust model is: you trust the skill's content as much as you tru
 
 ### Dev mode has no access controls
 
-When the server runs with `DEV_MODE=true` and no OIDC configuration, all requests are accepted and any user can publish to any skill. Dev mode should never be exposed on a network accessible to untrusted users.
+When the server runs with `DEV_MODE=true` and no OIDC configuration, all requests are accepted and any user can publish to any skill. Dev mode should never be exposed on a network accessible to untrusted users. The server binary only listens on `127.0.0.1` in dev mode, but the container image and the Helm chart accept connections from other machines.
 
 ## On the roadmap
 

@@ -29,7 +29,7 @@ A CLI tool and backend registry for discovering, installing, and publishing [Cla
 Start the backend locally (no external dependencies):
 
     DEV_MODE=true go run ./backend/cmd/server
-    # Server starts on :8080, auth disabled (dev mode requires DEV_MODE=true)
+    # Server starts on 127.0.0.1:8080, auth disabled (dev mode requires DEV_MODE=true)
     # Health check: curl localhost:8080/healthz
 
 Use the CLI:

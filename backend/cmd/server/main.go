@@ -102,7 +102,8 @@ func main() {
 
 	handler := server.New(repo, validator, authCfg, server.WithLimits(limits), server.WithSeedStatus(buildVersion, seedStatus))
 
-	srv := newHTTPServer(":"+port, handler.Handler())
+	host := listenHost(os.Getenv("LISTEN_HOST"), validator != nil)
+	srv := newHTTPServer(net.JoinHostPort(host, port), handler.Handler())
 
 	maxConnections := envInt("MAX_CONNECTIONS", defaultMaxConnections)
 	if maxConnections < 0 {
@@ -120,7 +121,7 @@ func main() {
 		go func() { log.Fatalf("health check server failed: %v", newHealthServer().Serve(healthLn)) }()
 	}
 
-	log.Printf("starting server on :%s (db: %s)", port, dbCfg)
+	log.Printf("starting server on %s (db: %s)", ln.Addr(), dbCfg)
 	if err := srv.Serve(limitConnections(ln, maxConnections)); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}
@@ -222,6 +223,15 @@ func resolveSeedVersion(build, appVersion string) (string, error) {
 		return "", fmt.Errorf("APP_VERSION %q does not match build version %q; this binary must not publish skills as %s", appVersion, build, appVersion)
 	}
 	return build, nil
+}
+
+// listenHost returns the address to listen on. Without authentication that is
+// only this machine, unless host is set. Empty means all interfaces.
+func listenHost(host string, authEnabled bool) string {
+	if host == "" && !authEnabled {
+		return "127.0.0.1"
+	}
+	return host
 }
 
 func isDevMode() bool {
