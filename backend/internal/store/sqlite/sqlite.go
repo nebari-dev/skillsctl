@@ -29,15 +29,18 @@ var dialect = sqlstore.Dialect{
 		return "EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value IN (" + placeholders + "))"
 	},
 	IsUniqueViolation: isConstraintViolation,
-	WaitBriefly:       waitBriefly,
-	Erase:             erase,
+	NoWait: func(ctx context.Context, conn *sql.Conn) (func(), error) {
+		return setBusyTimeout(ctx, conn, "0")
+	},
+	Erase: erase,
 }
 
-// waitBriefly is for work that must not hold up other requests, which all wait
-// for the same connection.
-func waitBriefly(ctx context.Context, conn *sql.Conn) (restore func(), err error) {
+// setBusyTimeout changes how long conn waits for a lock that another program
+// holds. SQLite does not stop waiting when the context ends, and every request
+// waits for the same connection.
+func setBusyTimeout(ctx context.Context, conn *sql.Conn, milliseconds string) (restore func(), err error) {
 	ctx = context.WithoutCancel(ctx)
-	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=1000"); err != nil {
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout="+milliseconds); err != nil {
 		return nil, err
 	}
 	return func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }, nil
@@ -57,7 +60,7 @@ func erase(ctx context.Context, db *sql.DB) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	restore, err := waitBriefly(ctx, conn)
+	restore, err := setBusyTimeout(ctx, conn, "1000")
 	if err != nil {
 		return err
 	}

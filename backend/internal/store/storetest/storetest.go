@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 
 	"github.com/nebari-dev/skillsctl/backend/internal/store"
@@ -55,15 +57,19 @@ func Run(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("Content", func(t *testing.T) { testContent(t, seeded) })
 	t.Run("Order", func(t *testing.T) { testOrder(t, seeded) })
 	t.Run("Unpublish", func(t *testing.T) { RunUnpublish(t, newDB) })
-	t.Run("CountInstall", func(t *testing.T) { testCountInstall(t, seededPair) })
+	t.Run("CountInstall", func(t *testing.T) { RunCountInstall(t, newDB) })
 	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seededPair) })
 }
 
-func testCountInstall(t *testing.T, seededPair func(t *testing.T, publishes ...publish) [2]store.Repository) {
+// RunCountInstall checks counting installs. newDB is the same as for Run.
+func RunCountInstall(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	ctx := context.Background()
-	repos := seededPair(t,
-		publish{name: "demo", version: "1.0.0", owner: "ann"},
-		publish{name: "other", version: "1.0.0", owner: "ann"})
+	repos := newDB(t)
+	for _, name := range []string{"demo", "other"} {
+		if err := (publish{name: name, version: "1.0.0", owner: "ann"}).to(repos[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before, _, err := repos[0].GetSkill(ctx, "demo")
 	if err != nil {
 		t.Fatal(err)
@@ -77,8 +83,14 @@ func testCountInstall(t *testing.T, seededPair func(t *testing.T, publishes ...p
 			if err := repos[i%2].CountInstall(ctx, "demo"); err != nil {
 				t.Error(err)
 			}
-			if _, _, err := repos[i%2].ListSkills(ctx, nil, 0, 0, ""); err != nil {
+			skills, _, err := repos[i%2].ListSkills(ctx, nil, 0, 0, "")
+			if err != nil {
 				t.Error(err)
+			}
+			for _, skill := range skills { // as the server does, while others count
+				if _, err := proto.Marshal(skill); err != nil {
+					t.Error(err)
+				}
 			}
 		})
 	}
@@ -115,6 +127,58 @@ func testCountInstall(t *testing.T, seededPair func(t *testing.T, publishes ...p
 		t.Fatal(err)
 	}
 	check("after a new version")
+}
+
+// CheckCountWhileLocked installs a skill many times at once while something else
+// keeps the database from counting. Neither those installs nor other requests may
+// have to wait for all the counts before them.
+func CheckCountWhileLocked(t *testing.T, repo store.Repository, unlock func()) {
+	t.Helper()
+	ctx := context.Background()
+	const limit = 2500 * time.Millisecond
+	timed := func(what string, limit time.Duration, f func() error) {
+		start := time.Now()
+		if err := f(); err != nil {
+			t.Errorf("%s: %v", what, err)
+		}
+		if took := time.Since(start); took > limit {
+			t.Errorf("%s took %v, want at most %v", what, took, limit)
+		}
+	}
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			timed("install", limit, func() error {
+				if _, _, err := repo.GetSkillContent(ctx, "demo", "", ""); err != nil {
+					return err
+				}
+				ctx, cancel := context.WithTimeout(ctx, time.Second)
+				defer cancel()
+				if err := repo.CountInstall(ctx, "demo"); err == nil {
+					return errors.New("counted, so this test proves nothing")
+				}
+				return nil
+			})
+		})
+	}
+	time.Sleep(50 * time.Millisecond)
+	timed("list", time.Second/2, func() error {
+		_, _, err := repo.ListSkills(ctx, nil, 0, 0, "")
+		return err
+	})
+	wg.Wait()
+
+	unlock()
+	if err := repo.CountInstall(ctx, "demo"); err != nil {
+		t.Fatal(err)
+	}
+	skill, _, err := repo.GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skill.InstallCount != 1 {
+		t.Errorf("installs = %d, want 1", skill.InstallCount)
+	}
 }
 
 type seedFunc func(t *testing.T, publishes ...publish) store.Repository

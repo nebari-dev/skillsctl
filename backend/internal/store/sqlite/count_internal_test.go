@@ -5,17 +5,14 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/nebari-dev/skillsctl/backend/internal/store/sqlite/migrations"
+	"github.com/nebari-dev/skillsctl/backend/internal/store/storetest"
 )
 
-// SQLite does not stop waiting for a lock when the context ends, and every other
-// request waits for the same connection.
-func TestCountInstallDoesNotWaitLong(t *testing.T) {
+func TestCountInstallWhileLocked(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "test.db")
-	db, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
 	repo, err := OpenRepository(ctx, path)
 	if err != nil {
 		t.Fatal(err)
@@ -23,40 +20,52 @@ func TestCountInstallDoesNotWaitLong(t *testing.T) {
 	defer func() { _ = repo.Close() }()
 	publish(t, repo, "1.0.0", "content")
 
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
 	other, err := db.Conn(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() { _ = other.Close() }()
 	if _, err := other.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
 		t.Fatal(err)
 	}
-	start := time.Now()
-	if err := repo.CountInstall(ctx, "demo"); err == nil {
-		t.Error("want an error while another program is writing")
-	}
-	if took := time.Since(start); took > 3*time.Second {
-		t.Errorf("took %v", took)
-	}
-	if _, err := other.ExecContext(ctx, "ROLLBACK"); err != nil {
-		t.Fatal(err)
-	}
-	if err := other.Close(); err != nil {
-		t.Fatal(err)
-	}
+	storetest.CheckCountWhileLocked(t, repo, func() {
+		if _, err := other.ExecContext(ctx, "ROLLBACK"); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
 
-	counting := New(db)
-	if err := counting.CountInstall(ctx, "demo"); err != nil {
-		t.Fatal(err)
-	}
-	if got := pragma(t, db, "busy_timeout"); got != busyTimeout {
-		t.Errorf("busy_timeout = %s, want %s", got, busyTimeout)
-	}
-	_ = db.Close()
-	skill, _, err := repo.GetSkill(ctx, "demo")
+// Counting changes how long the connection waits for locks. Publishing uses the
+// same connection, so that must always be undone.
+func TestCountInstallRestoresBusyTimeout(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "test.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if skill.InstallCount != 1 {
-		t.Errorf("installs = %d, want 1", skill.InstallCount)
+	defer func() { _ = db.Close() }()
+	if err := migrations.Run(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	repo := New(db)
+	publish(t, repo, "1.0.0", "content")
+	ended := 0
+	for i := range 400 {
+		limited, cancel := context.WithTimeout(ctx, time.Duration(i)*time.Microsecond)
+		if repo.CountInstall(limited, "demo") != nil {
+			ended++
+		}
+		cancel()
+		if got := pragma(t, db, "busy_timeout"); got != busyTimeout {
+			t.Fatalf("busy_timeout = %s after count %d, want %s", got, i, busyTimeout)
+		}
+	}
+	if ended == 0 {
+		t.Error("no count was interrupted, so this test proves nothing")
 	}
 }

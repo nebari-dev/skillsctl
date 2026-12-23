@@ -47,9 +47,9 @@ type Dialect struct {
 	// IsUniqueViolation reports whether err is a primary key or unique
 	// constraint violation.
 	IsUniqueViolation func(err error) bool
-	// WaitBriefly makes conn give up on a lock after about a second, until
+	// NoWait makes conn give up at once if another program holds a lock, until
 	// restore is called. Nil if the engine stops waiting when the context ends.
-	WaitBriefly func(ctx context.Context, conn *sql.Conn) (restore func(), err error)
+	NoWait func(ctx context.Context, conn *sql.Conn) (restore func(), err error)
 	// Erase removes content that was set to NULL from the database files. It
 	// runs after the transaction. Nil leaves that to the engine.
 	Erase func(ctx context.Context, db *sql.DB) error
@@ -60,13 +60,16 @@ type Repository struct {
 	db      *sql.DB
 	dialect Dialect
 	names   *strings.Replacer
+	// counting has room for one value, so that one install is counted at a time.
+	// Counts that wait for a lock would otherwise use up the connections.
+	counting chan struct{}
 }
 
 var _ store.Repository = (*Repository)(nil)
 
 // New creates a repository on a database whose migrations have already run.
 func New(db *sql.DB, dialect Dialect) *Repository {
-	return &Repository{db: db, dialect: dialect, names: strings.NewReplacer(
+	return &Repository{db: db, dialect: dialect, counting: make(chan struct{}, 1), names: strings.NewReplacer(
 		"{skills}", dialect.SkillsTable,
 		"{versions}", dialect.VersionsTable,
 		"{now}", dialect.Now,
@@ -361,13 +364,19 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 }
 
 func (r *Repository) CountInstall(ctx context.Context, name string) error {
+	select {
+	case r.counting <- struct{}{}:
+		defer func() { <-r.counting }()
+	case <-ctx.Done():
+		return fmt.Errorf("count install: %w", ctx.Err())
+	}
 	conn, err := r.db.Conn(ctx)
 	if err != nil {
 		return fmt.Errorf("count install: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if r.dialect.WaitBriefly != nil {
-		restore, err := r.dialect.WaitBriefly(ctx, conn)
+	if r.dialect.NoWait != nil {
+		restore, err := r.dialect.NoWait(ctx, conn)
 		if err != nil {
 			return fmt.Errorf("count install: %w", err)
 		}

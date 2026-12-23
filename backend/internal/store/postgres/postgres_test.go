@@ -124,6 +124,26 @@ func TestConformance(t *testing.T) {
 }
 
 // A publish that waited for another one must not record the time it started.
+func TestCountInstallWhileLocked(t *testing.T) {
+	ctx := context.Background()
+	schema := newSchema(t)
+	repo := open(t, Config{URL: testURL(t), Schema: schema})
+	publishOne(t, repo, "demo")
+	tx, err := adminDB(t).BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM "`+schema+`".skills WHERE name = 'demo' FOR UPDATE`); err != nil { //nolint:gosec // the schema is from the test
+		t.Fatal(err)
+	}
+	storetest.CheckCountWhileLocked(t, repo, func() {
+		if err := tx.Rollback(); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
 func TestUpdatedAtAfterWaiting(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
