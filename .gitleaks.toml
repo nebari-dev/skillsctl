@@ -1,5 +1,11 @@
-[allowlist]
-  paths = [
-    '''gen/''',
-    '''\.git/''',
-  ]
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated code"
+paths = ['''^gen/''']
+
+[[allowlists]]
+description = "Sample tokens in tests and design docs: the signature is the word sig, or the token is cut off"
+regexTarget = "match"
+regexes = ['''eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.sig\b''', '''eyJhbGciOiJSUzI1NiIs\.\.\.''']

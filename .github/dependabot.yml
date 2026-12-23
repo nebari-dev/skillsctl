@@ -1,6 +1,6 @@
 version: 2
 updates:
-  # Keeps the commit pins in release.yml current.
+  # Keeps the commit pins in the workflows current.
   - package-ecosystem: github-actions
     directory: /
     schedule:
