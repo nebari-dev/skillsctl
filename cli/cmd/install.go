@@ -96,7 +96,11 @@ installs into the current directory.`,
 				if err != nil {
 					limits = skillpkg.DefaultLimits()
 				}
-				if err := installTarball(content, destDir, force, limits); err != nil {
+				err = installTarball(content, destDir, force, limits)
+				if errors.Is(err, skillpkg.ErrLeftover) {
+					// The new version is installed, so this is not a failure.
+					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v\n", err)
+				} else if err != nil {
 					return err
 				}
 				installedPath = destDir
@@ -118,18 +122,17 @@ installs into the current directory.`,
 	// Passing --project without a value resolves to the current directory.
 	installCmd.Flags().Lookup("project").NoOptDefVal = "."
 	installCmd.MarkFlagsMutuallyExclusive("project", "skills-dir")
-	installCmd.Flags().BoolVar(&force, "force", false, "Overwrite an existing skill directory")
+	installCmd.Flags().BoolVar(&force, "force", false, "Replace an existing skill directory, deleting any local files in it")
 
 	root.AddCommand(installCmd)
 }
 
 func installTarball(content []byte, destDir string, force bool, limits skillpkg.Limits) error {
+	extract := skillpkg.Extract
 	if force {
-		if err := os.RemoveAll(destDir); err != nil {
-			return fmt.Errorf("remove existing %s: %w", destDir, err)
-		}
+		extract = skillpkg.Replace
 	}
-	if err := skillpkg.Extract(content, destDir, limits); err != nil {
+	if err := extract(content, destDir, limits); err != nil {
 		return fmt.Errorf("extract: %w", err)
 	}
 	return nil

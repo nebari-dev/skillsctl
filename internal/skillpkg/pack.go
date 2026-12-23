@@ -16,9 +16,11 @@ import (
 )
 
 // Pack walks dir and produces a deterministic gzip-compressed tar archive.
-// Output is byte-identical for the same input across runs and hosts:
+// Output is byte-identical for the same contents and executable bits. Windows
+// reports no executable bits, so scripts packed there give a different archive:
 // entries are sorted by tar name, mtime is zeroed, uid/gid are zeroed,
-// uname/gname are empty, and modes are normalized (files 0644, dirs 0755).
+// uname/gname are empty, and modes are normalized (dirs 0755, files 0755 if
+// their owner can execute them and 0644 otherwise).
 //
 // Pack rejects symlinks and any entry whose relative path escapes dir.
 // SKILL.md must exist at the root.
@@ -112,6 +114,9 @@ func Pack(dir string) ([]byte, error) {
 		} else {
 			hdr.Typeflag = tar.TypeReg
 			hdr.Mode = 0o644
+			if e.info.Mode()&ownerExec != 0 {
+				hdr.Mode = 0o755
+			}
 			hdr.Size = e.info.Size()
 		}
 		hdr.PAXRecords = nil
@@ -140,5 +145,8 @@ func Pack(dir string) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
+
+// ownerExec is the only permission bit a package carries, as in git.
+const ownerExec = 0o100
 
 var epochUTC = time.Unix(0, 0).UTC()
