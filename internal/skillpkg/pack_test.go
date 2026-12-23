@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -98,6 +99,11 @@ func TestPackDirHiddenFiles(t *testing.T) {
 			wantFiles: []string{".env", ".git/config", ".git/objects/ab", "SKILL.md", "a.b", "scripts/.env", "scripts/run.sh"},
 		},
 		{
+			name: "directories without packed files are listed", files: map[string]string{"SKILL.md": "x", "empty/.env": "x", "a/b/c": "x"},
+			wantFiles:   []string{"SKILL.md", "a/b/c", "empty/"},
+			wantSkipped: []string{"empty/.env"},
+		},
+		{
 			name: "hidden symlink is skipped", files: map[string]string{"SKILL.md": "x"}, symlink: ".link",
 			wantFiles: []string{"SKILL.md"}, wantSkipped: []string{".link"},
 		},
@@ -131,8 +137,9 @@ func TestPackDirHiddenFiles(t *testing.T) {
 			if !slices.Equal(pkg.Skipped, tt.wantSkipped) {
 				t.Errorf("Skipped = %q, want %q", pkg.Skipped, tt.wantSkipped)
 			}
-			if got := filesIn(t, pkg.Content); !slices.Equal(got, tt.wantFiles) {
-				t.Errorf("archive holds %q, want %q", got, tt.wantFiles)
+			wantInArchive := slices.DeleteFunc(slices.Clone(tt.wantFiles), func(name string) bool { return strings.HasSuffix(name, "/") })
+			if got := filesIn(t, pkg.Content); !slices.Equal(got, wantInArchive) {
+				t.Errorf("archive holds %q, want %q", got, wantInArchive)
 			}
 		})
 	}

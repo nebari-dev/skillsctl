@@ -33,8 +33,8 @@ The directory passed via --dir must contain SKILL.md at its root, opening
 with YAML frontmatter that sets the skill's name and description.
 Subdirectories (scripts/, references/, assets/) are packaged and
 preserved on install. Files and directories whose name starts with a dot
-are left out unless you pass --include-hidden. Versions are immutable once published, so each
-publish must use a new --version.`,
+are left out unless you pass --include-hidden. Versions are immutable once
+published, so each publish must use a new --version.`,
 		Example: `  # Publish the first version of a skill
   skillsctl publish --dir ./git-conventional --version 1.0.0
 

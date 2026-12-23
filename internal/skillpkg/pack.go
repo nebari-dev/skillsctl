@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -19,7 +20,8 @@ import (
 type Package struct {
 	Content []byte // gzip-compressed tar archive
 	// Files and Skipped are slash-separated paths relative to the directory.
-	// A skipped directory is listed once, with a trailing slash.
+	// Directories have a trailing slash. Files lists only the packed directories
+	// that hold nothing else, and Skipped lists a skipped directory once.
 	Files, Skipped []string
 }
 
@@ -127,6 +129,11 @@ func PackDir(dir string, includeHidden bool) (*Package, error) {
 	gw.Name = ""
 	tw := tar.NewWriter(gw)
 
+	holdsOthers := map[string]bool{}
+	for _, e := range entries {
+		holdsOthers[path.Dir(e.rel)] = true
+	}
+
 	for _, e := range entries {
 		hdr := &tar.Header{
 			Name:    e.rel,
@@ -141,6 +148,9 @@ func PackDir(dir string, includeHidden bool) (*Package, error) {
 			hdr.Typeflag = tar.TypeDir
 			hdr.Name = e.rel + "/"
 			hdr.Mode = 0o755
+			if !holdsOthers[e.rel] {
+				pkg.Files = append(pkg.Files, hdr.Name)
+			}
 		} else {
 			hdr.Typeflag = tar.TypeReg
 			hdr.Mode = 0o644
