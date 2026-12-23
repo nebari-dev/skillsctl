@@ -80,6 +80,7 @@ message GetSkillContentRequest {
   string name = 1;
   string version = 2;
   string digest = 3;
+  bool preview = 4; // the content is only looked at, so do not count an install
 }
 
 message GetSkillContentResponse {

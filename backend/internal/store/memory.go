@@ -219,6 +219,21 @@ func (m *Memory) Unpublish(_ context.Context, u Unpublish) ([]*skillsctlv1.Skill
 	return erased, nil
 }
 
+func (m *Memory) CountInstall(_ context.Context, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	for i, s := range m.skills {
+		if s.Name == name {
+			// Earlier callers can still hold the old record, so change a copy.
+			m.skills[i] = proto.CloneOf(s)
+			m.skills[i].InstallCount++
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", ErrNotFound, name)
+}
+
 func hasAnyTag(skillTags, filterTags []string) bool {
 	tagSet := make(map[string]struct{}, len(skillTags))
 	for _, t := range skillTags {

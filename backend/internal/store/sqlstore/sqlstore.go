@@ -36,7 +36,7 @@ type Dialect struct {
 	// LockRow is appended to a SELECT to lock the row until the transaction
 	// ends. Leave it empty if the engine allows only one writer.
 	LockRow string
-	// Isolation is the level publishing runs at. LockRow only works at read
+	// Isolation is the level that writes run at. LockRow only works at read
 	// committed, where a statement sees what was committed while it waited.
 	Isolation sql.IsolationLevel
 	// Rebind converts ? parameters to the engine's own syntax. Nil keeps them.
@@ -47,6 +47,9 @@ type Dialect struct {
 	// IsUniqueViolation reports whether err is a primary key or unique
 	// constraint violation.
 	IsUniqueViolation func(err error) bool
+	// WaitBriefly makes conn give up on a lock after about a second, until
+	// restore is called. Nil if the engine stops waiting when the context ends.
+	WaitBriefly func(ctx context.Context, conn *sql.Conn) (restore func(), err error)
 	// Erase removes content that was set to NULL from the database files. It
 	// runs after the transaction. Nil leaves that to the engine.
 	Erase func(ctx context.Context, db *sql.DB) error
@@ -355,6 +358,42 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 	}
 
 	return content, v, nil
+}
+
+func (r *Repository) CountInstall(ctx context.Context, name string) error {
+	conn, err := r.db.Conn(ctx)
+	if err != nil {
+		return fmt.Errorf("count install: %w", err)
+	}
+	defer func() { _ = conn.Close() }()
+	if r.dialect.WaitBriefly != nil {
+		restore, err := r.dialect.WaitBriefly(ctx, conn)
+		if err != nil {
+			return fmt.Errorf("count install: %w", err)
+		}
+		defer restore()
+	}
+	tx, err := conn.BeginTx(ctx, &sql.TxOptions{Isolation: r.dialect.Isolation})
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	res, err := tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET install_count = install_count + 1 WHERE name = ?`), name)
+	if err != nil {
+		return fmt.Errorf("count install: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("count install: %w", err)
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: %s", store.ErrNotFound, name)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
 }
 
 func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skillsctlv1.SkillVersion, error) {

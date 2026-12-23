@@ -13,14 +13,14 @@ skillsctl explore
 Output is a table showing key metadata for each skill:
 
 ```
-SOURCE    NAME               OWNER           TAGS                      VERSION
-internal  code-review        alice@corp.dev  review,quality            1.3.0
-internal  git-commit         bob@corp.dev    git,workflow              2.0.1
-internal  sql-optimizer      alice@corp.dev  sql,database,performance  1.0.2
-internal  openapi-writer     carol@corp.dev  api,docs,openapi          1.1.0
-internal  test-generator     bob@corp.dev    testing,tdd               0.9.0
-internal  pr-description     carol@corp.dev  git,github,workflow       1.2.0
-internal  dockerfile-linter  dave@corp.dev   docker,devops             1.0.0
+SOURCE    NAME               OWNER           TAGS                      VERSION  INSTALLS
+internal  code-review        alice@corp.dev  review,quality            1.3.0    31
+internal  git-commit         bob@corp.dev    git,workflow              2.0.1    58
+internal  sql-optimizer      alice@corp.dev  sql,database,performance  1.0.2    12
+internal  openapi-writer     carol@corp.dev  api,docs,openapi          1.1.0    4
+internal  test-generator     bob@corp.dev    testing,tdd               0.9.0    19
+internal  pr-description     carol@corp.dev  git,github,workflow       1.2.0    27
+internal  dockerfile-linter  dave@corp.dev   docker,devops             1.0.0    0
 ```
 
 Columns:
@@ -30,6 +30,7 @@ Columns:
 - **OWNER** - publisher's identity (OIDC subject or email)
 - **TAGS** - comma-separated labels for filtering
 - **VERSION** - latest published version
+- **INSTALLS** - how often the skill was [downloaded](/cli/explore/#install-counts), shown once any skill in the list has been
 
 ## Filter by tag
 
@@ -40,9 +41,9 @@ skillsctl explore --tag git
 ```
 
 ```
-SOURCE    NAME            OWNER           TAGS                 VERSION
-internal  git-commit      bob@corp.dev    git,workflow         2.0.1
-internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0
+SOURCE    NAME            OWNER           TAGS                 VERSION  INSTALLS
+internal  git-commit      bob@corp.dev    git,workflow         2.0.1    58
+internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0    27
 ```
 
 ```bash
@@ -50,9 +51,9 @@ skillsctl explore --tag git --tag workflow
 ```
 
 ```
-SOURCE    NAME            OWNER           TAGS                 VERSION
-internal  git-commit      bob@corp.dev    git,workflow         2.0.1
-internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0
+SOURCE    NAME            OWNER           TAGS                 VERSION  INSTALLS
+internal  git-commit      bob@corp.dev    git,workflow         2.0.1    58
+internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0    27
 ```
 
 ## View skill details
@@ -69,6 +70,7 @@ Description: Helps write clear, conventional commit messages following team stan
 Owner:       bob@corp.dev
 Tags:        git, workflow
 Version:     2.0.1
+Installs:    58
 Source:      internal
 
 Versions:
@@ -94,6 +96,7 @@ Description: Helps write clear, conventional commit messages following team stan
 Owner:       bob@corp.dev
 Tags:        git, workflow
 Version:     2.0.1
+Installs:    58
 Source:      internal
 
 Versions:

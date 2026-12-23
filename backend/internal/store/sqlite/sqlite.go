@@ -29,7 +29,18 @@ var dialect = sqlstore.Dialect{
 		return "EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value IN (" + placeholders + "))"
 	},
 	IsUniqueViolation: isConstraintViolation,
+	WaitBriefly:       waitBriefly,
 	Erase:             erase,
+}
+
+// waitBriefly is for work that must not hold up other requests, which all wait
+// for the same connection.
+func waitBriefly(ctx context.Context, conn *sql.Conn) (restore func(), err error) {
+	ctx = context.WithoutCancel(ctx)
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=1000"); err != nil {
+		return nil, err
+	}
+	return func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }, nil
 }
 
 // erase removes content that was set to NULL from the database files. Open sets
@@ -46,11 +57,11 @@ func erase(ctx context.Context, db *sql.DB) error {
 	}
 	defer func() { _ = conn.Close() }()
 
-	// Every request waits for this connection, so do not wait long for others.
-	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=1000"); err != nil {
+	restore, err := waitBriefly(ctx, conn)
+	if err != nil {
 		return err
 	}
-	defer func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }()
+	defer restore()
 
 	var rewritten int // user_version is free for applications to use
 	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&rewritten); err != nil {

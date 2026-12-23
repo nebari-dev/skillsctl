@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"bytes"
+	"io"
 	"strings"
 	"testing"
 
@@ -25,10 +26,11 @@ func TestExploreOutput(t *testing.T) {
 		want []string
 	}{
 		{name: "list", args: []string{"explore"}, want: []string{
-			"SOURCE    NAME           OWNER     TAGS            VERSION\n",
-			"internal  data-pipeline  data-eng  data,spark      1.3.0\n",
+			"SOURCE    NAME           OWNER     TAGS            VERSION  INSTALLS\n",
+			"internal  data-pipeline  data-eng  data,spark      1.3.0    47\n",
 		}},
 		{name: "show", args: []string{"explore", "show", "data-pipeline"}, want: []string{
+			"Installs:    47\n",
 			"  1.10.0  sha256:aaa\n  1.9.0   sha256:bbb\n  0.1.0\n",
 		}},
 	}
@@ -46,9 +48,74 @@ func TestExploreOutput(t *testing.T) {
 					t.Errorf("want %q in:\n%s", want, out.String())
 				}
 			}
-			// The server does not count installs, so showing 0 would mislead.
-			if strings.Contains(strings.ToLower(out.String()), "installs") {
-				t.Errorf("output shows an install count:\n%s", out.String())
+		})
+	}
+}
+
+// Servers up to 0.3.2 do not count installs and always send 0.
+func TestExploreInstallCounts(t *testing.T) {
+	tests := []struct {
+		name       string
+		counts     [2]int64
+		args       []string
+		want       string
+		wantHidden bool
+	}{
+		{name: "list, nothing counted", args: []string{"explore"}, want: "TAGS            VERSION\n", wantHidden: true},
+		{name: "list, one counted", counts: [2]int64{0, 5}, args: []string{"explore"}, want: "data,spark      1.3.0    0\n"},
+		{name: "show, nothing counted", args: []string{"explore", "show", "data-pipeline"}, want: "Version:     1.3.0\n", wantHidden: true},
+		{name: "show, counted", counts: [2]int64{1, 0}, args: []string{"explore", "show", "data-pipeline"}, want: "Installs:    1\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			skills := testutil.SeedSkills()
+			for i, n := range tt.counts {
+				skills[i].InstallCount = n
+			}
+			ts := testutil.NewStubServer(t, skills)
+			var out bytes.Buffer
+			root := cmd.NewRootCmd()
+			root.SetOut(&out)
+			root.SetArgs(append(tt.args, "--api-url", ts.URL))
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tt.want) {
+				t.Errorf("want %q in:\n%s", tt.want, out.String())
+			}
+			if hidden := !strings.Contains(strings.ToLower(out.String()), "installs"); hidden != tt.wantHidden {
+				t.Errorf("hidden = %v, want %v:\n%s", hidden, tt.wantHidden, out.String())
+			}
+		})
+	}
+}
+
+// Only an install may count as one.
+func TestDownloadPreview(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want bool
+	}{
+		{name: "show", args: []string{"explore", "show", "data-pipeline", "--verbose"}, want: true},
+		{name: "install", args: []string{"install", "data-pipeline"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stub := &testutil.StubRegistryService{Skills: testutil.SeedSkills(), Content: map[string][]byte{"data-pipeline": []byte("# Skill")}}
+			ts := testutil.NewStubServerFrom(t, stub)
+			root := cmd.NewRootCmd()
+			root.SetOut(io.Discard)
+			args := append(tt.args, "--api-url", ts.URL)
+			if tt.name == "install" {
+				args = append(args, "--skills-dir", t.TempDir())
+			}
+			root.SetArgs(args)
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			if stub.Downloaded == nil || stub.Downloaded.Preview != tt.want {
+				t.Errorf("request = %v, want preview = %v", stub.Downloaded, tt.want)
 			}
 		})
 	}

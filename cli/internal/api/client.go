@@ -126,15 +126,21 @@ var ErrDigestMismatch = errors.New("digest mismatch")
 // against the digest the server reports, which catches corruption but not a
 // server that lies about both.
 func (c *Client) GetSkillContent(ctx context.Context, name, version, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
-	resp, err := c.content.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
-		Name:    name,
-		Version: version,
-		Digest:  digest,
-	}))
+	return c.download(ctx, &skillsctlv1.GetSkillContentRequest{Name: name, Version: version, Digest: digest})
+}
+
+// PreviewSkillContent is like GetSkillContent for the latest version, but the
+// registry does not count it as an install.
+func (c *Client) PreviewSkillContent(ctx context.Context, name string) ([]byte, *skillsctlv1.SkillVersion, error) {
+	return c.download(ctx, &skillsctlv1.GetSkillContentRequest{Name: name, Preview: true})
+}
+
+func (c *Client) download(ctx context.Context, req *skillsctlv1.GetSkillContentRequest) ([]byte, *skillsctlv1.SkillVersion, error) {
+	resp, err := c.content.GetSkillContent(ctx, connect.NewRequest(req))
 	if err != nil {
 		return nil, nil, err
 	}
-	want := digest
+	want := req.Digest
 	if want == "" {
 		// Versions seeded by older servers have no recorded digest.
 		want = resp.Msg.Version.GetDigest()

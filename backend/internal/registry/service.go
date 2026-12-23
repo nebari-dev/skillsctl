@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"connectrpc.com/connect"
@@ -241,8 +242,21 @@ func (s *Service) GetSkillContent(ctx context.Context, req *connect.Request[skil
 		return nil, internalError(fmt.Sprintf("get content of %q", req.Msg.Name), err)
 	}
 
+	if !req.Msg.Preview {
+		s.countInstall(ctx, req.Msg.Name)
+	}
+
 	return connect.NewResponse(&skillsctlv1.GetSkillContentResponse{
 		Content: content,
 		Version: ver,
 	}), nil
+}
+
+// countInstall must not fail an install, or hold it up for long.
+func (s *Service) countInstall(ctx context.Context, name string) {
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := s.store.CountInstall(ctx, name); err != nil {
+		log.Printf("an install of %q was not counted: %.500q", name, err.Error())
+	}
 }

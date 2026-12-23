@@ -545,6 +545,7 @@ type GetSkillContentRequest struct {
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	Digest        string                 `protobuf:"bytes,3,opt,name=digest,proto3" json:"digest,omitempty"`
+	Preview       bool                   `protobuf:"varint,4,opt,name=preview,proto3" json:"preview,omitempty"` // the content is only looked at, so do not count an install
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -598,6 +599,13 @@ func (x *GetSkillContentRequest) GetDigest() string {
 		return x.Digest
 	}
 	return ""
+}
+
+func (x *GetSkillContentRequest) GetPreview() bool {
+	if x != nil {
+		return x.Preview
+	}
+	return false
 }
 
 type GetSkillContentResponse struct {
@@ -690,11 +698,12 @@ const file_skillsctl_v1_registry_proto_rawDesc = "" +
 	"\x16UnpublishSkillResponse\x12<\n" +
 	"\vunpublished\x18\x01 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\vunpublished\"C\n" +
 	"\vUnpublished\x124\n" +
-	"\aversion\x18\x01 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"^\n" +
+	"\aversion\x18\x01 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"x\n" +
 	"\x16GetSkillContentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
-	"\x06digest\x18\x03 \x01(\tR\x06digest\"i\n" +
+	"\x06digest\x18\x03 \x01(\tR\x06digest\x12\x18\n" +
+	"\apreview\x18\x04 \x01(\bR\apreview\"i\n" +
 	"\x17GetSkillContentResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x124\n" +
 	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion2\xc1\x03\n" +

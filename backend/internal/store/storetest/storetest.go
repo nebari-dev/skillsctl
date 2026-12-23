@@ -55,7 +55,66 @@ func Run(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("Content", func(t *testing.T) { testContent(t, seeded) })
 	t.Run("Order", func(t *testing.T) { testOrder(t, seeded) })
 	t.Run("Unpublish", func(t *testing.T) { RunUnpublish(t, newDB) })
+	t.Run("CountInstall", func(t *testing.T) { testCountInstall(t, seededPair) })
 	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seededPair) })
+}
+
+func testCountInstall(t *testing.T, seededPair func(t *testing.T, publishes ...publish) [2]store.Repository) {
+	ctx := context.Background()
+	repos := seededPair(t,
+		publish{name: "demo", version: "1.0.0", owner: "ann"},
+		publish{name: "other", version: "1.0.0", owner: "ann"})
+	before, _, err := repos[0].GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := before.UpdatedAt.AsTime()
+
+	const installs = 40
+	var wg sync.WaitGroup
+	for i := range installs {
+		wg.Go(func() {
+			if err := repos[i%2].CountInstall(ctx, "demo"); err != nil {
+				t.Error(err)
+			}
+			if _, _, err := repos[i%2].ListSkills(ctx, nil, 0, 0, ""); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if err := repos[0].CountInstall(ctx, "missing"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("missing skill: err = %v, want ErrNotFound", err)
+	}
+
+	check := func(when string) {
+		t.Helper()
+		for name, want := range map[string]int64{"demo": installs, "other": 0} {
+			skill, _, err := repos[1].GetSkill(ctx, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if skill.InstallCount != want {
+				t.Errorf("%s: %s has %d installs, want %d", when, name, skill.InstallCount, want)
+			}
+		}
+	}
+	check("after installs")
+	after, _, err := repos[0].GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.UpdatedAt.AsTime().Equal(updated) {
+		t.Errorf("updated_at changed from %v to %v", updated, after.UpdatedAt.AsTime())
+	}
+	if _, err := repos[0].Unpublish(ctx, store.Unpublish{Name: "demo", Actor: "ann"}); err != nil {
+		t.Fatal(err)
+	}
+	check("after unpublish")
+	if err := (publish{name: "demo", version: "2.0.0", owner: "ann"}).to(repos[0]); err != nil {
+		t.Fatal(err)
+	}
+	check("after a new version")
 }
 
 type seedFunc func(t *testing.T, publishes ...publish) store.Repository

@@ -61,6 +61,8 @@ type Repository interface {
 	GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error)
 	CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error
 	GetSkillContent(ctx context.Context, name string, version string, digest string) ([]byte, *skillsctlv1.SkillVersion, error)
+	// CountInstall adds one to the install count of a skill.
+	CountInstall(ctx context.Context, name string) error
 	// Unpublish erases the content of one version, or of all of them, and returns
 	// the records of the versions it erased. The version numbers stay taken, and
 	// the name stays with its owner.
