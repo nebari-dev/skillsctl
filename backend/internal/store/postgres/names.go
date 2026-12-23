@@ -44,16 +44,17 @@ func checkPrefix(prefix string) error {
 }
 
 // checkUnquoted also rejects key words such as user, which only Postgres knows.
+// Categories R and T are the ones that cannot name a schema without quotes.
 func checkUnquoted(ctx context.Context, db *sql.DB, schema string) error {
 	if err := checkSchema(schema); err != nil {
 		return err
 	}
-	var ok bool
-	if err := db.QueryRowContext(ctx, "SELECT quote_ident($1::text) = $1::text", schema).Scan(&ok); err != nil {
+	var reserved bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM pg_get_keywords() WHERE word = $1 AND catcode IN ('R', 'T'))", schema).Scan(&reserved); err != nil {
 		return fmt.Errorf("check schema name: %w", err)
 	}
-	if !ok {
-		return fmt.Errorf("invalid schema %q: it is an SQL key word", schema)
+	if reserved {
+		return fmt.Errorf("invalid schema %q: it is a reserved SQL key word", schema)
 	}
 	return nil
 }

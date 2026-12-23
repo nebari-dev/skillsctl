@@ -22,7 +22,7 @@ import (
 )
 
 // testURL returns the server to test against. The role must be able to create
-// schemas and roles.
+// schemas, roles and databases.
 func testURL(t *testing.T) string {
 	t.Helper()
 	u := os.Getenv("SKILLSCTL_TEST_POSTGRES_URL")
@@ -174,9 +174,33 @@ func TestKeywordSchemas(t *testing.T) {
 	for _, schema := range []string{"user", "order", "default"} {
 		t.Run(schema, func(t *testing.T) {
 			_, err := OpenRepository(context.Background(), Config{URL: testURL(t), Schema: schema})
-			if err == nil || !strings.Contains(err.Error(), "SQL key word") {
+			if err == nil || !strings.Contains(err.Error(), "reserved SQL key word") {
 				t.Errorf("got %v, want a key word error", err)
 			}
+		})
+	}
+}
+
+// These settings and names are unusual but work, so they must not be refused.
+func TestUnusualSchemas(t *testing.T) {
+	tests := []struct {
+		name, schema, quoteAll string
+	}{
+		{name: "key word that needs no quotes", schema: "values", quoteAll: "off"},
+		{name: "server quotes all identifiers", quoteAll: "on"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// A database of its own, because these schema names are not unique.
+			db, name := adminDB(t), newSchema(t)
+			mustExec(t, db, "CREATE DATABASE "+name)
+			t.Cleanup(func() { mustExec(t, db, "DROP DATABASE "+name+" WITH (FORCE)") })
+			u, err := url.Parse(withParam(t, testURL(t), "quote_all_identifiers", tt.quoteAll))
+			if err != nil {
+				t.Fatal(err)
+			}
+			u.Path = "/" + name
+			publishOne(t, open(t, Config{URL: u.String(), Schema: tt.schema}), "demo")
 		})
 	}
 }
@@ -294,6 +318,7 @@ func TestOpenRepository_Errors(t *testing.T) {
 		{name: "malformed URL", cfg: Config{URL: "postgres://user:hunter2@host:notaport/db"}, wantErr: "parse postgres URL"},
 		{name: "malformed key=value string", cfg: Config{URL: "host=h password=hunter2 port=x"}, wantErr: "parse postgres URL"},
 		{name: "spaces around the equals sign", cfg: Config{URL: "host=h password = hunter2 port=x"}, wantErr: "parse postgres URL"},
+		{name: "missing CA file", cfg: Config{URL: "postgres://user:hunter2@host/db?sslmode=verify-full&sslrootcert=/missing/ca.crt"}, wantErr: "/missing/ca.crt"},
 		{name: "unreachable server", cfg: Config{URL: unreachable}, wantErr: "connect to postgres"},
 		{name: "invalid prefix", cfg: Config{URL: unreachable, TablePrefix: `x"; DROP`}, wantErr: "invalid table prefix"},
 	}

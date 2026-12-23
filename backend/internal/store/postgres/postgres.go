@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"strconv"
 	"strings"
 	"time"
@@ -44,8 +45,13 @@ func OpenRepository(ctx context.Context, cfg Config) (*sqlstore.Repository, erro
 	}
 	connCfg, err := pgx.ParseConfig(cfg.URL)
 	if err != nil {
+		// A certificate file named in the URL could not be read.
+		var fileErr *fs.PathError
+		if errors.As(err, &fileErr) {
+			return nil, fmt.Errorf("parse postgres URL: %w", fileErr)
+		}
 		// The pgx error quotes the string and can miss the password in it.
-		return nil, errors.New("parse postgres URL: not a valid postgres:// URL or key=value connection string")
+		return nil, errors.New("parse postgres URL: invalid connection string or TLS settings")
 	}
 
 	db := stdlib.OpenDB(*connCfg)
