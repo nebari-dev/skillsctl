@@ -134,13 +134,13 @@ func TestPublish_MetadataFromFrontmatter(t *testing.T) {
 		args            []string
 		wantName        string
 		wantDescription string
-		wantWarning     bool
+		wantWarning     string
 		wantErr         string
 	}{
 		{name: "both default from frontmatter", skillMd: valid, wantName: "my-skill", wantDescription: "From frontmatter."},
-		{name: "description flag overrides with a warning", skillMd: valid, args: []string{"--description", "From flag."}, wantName: "my-skill", wantDescription: "From flag.", wantWarning: true},
+		{name: "description flag overrides with a warning", skillMd: valid, args: []string{"--description", "From flag."}, wantName: "my-skill", wantDescription: "From flag.", wantWarning: "--description differs"},
 		{name: "matching description flag does not warn", skillMd: valid, args: []string{"--description", "From frontmatter."}, wantName: "my-skill", wantDescription: "From frontmatter."},
-		{name: "name flag is sent as given", skillMd: valid, args: []string{"--name", "other"}, wantName: "other", wantDescription: "From frontmatter."},
+		{name: "name flag is sent as given", skillMd: valid, args: []string{"--name", "other"}, wantName: "other", wantDescription: "From frontmatter.", wantWarning: "--name \"other\" differs"},
 		{name: "flags without frontmatter leave validation to the server", skillMd: "# My Skill\n", args: []string{"--name", "my-skill", "--description", "d"}, wantName: "my-skill", wantDescription: "d"},
 		{name: "no frontmatter and no flags", skillMd: "# My Skill\n", wantErr: "must start with YAML frontmatter"},
 		{name: "frontmatter without name", skillMd: "---\ndescription: d\n---\n", wantErr: "skill has no name"},
@@ -176,9 +176,13 @@ func TestPublish_MetadataFromFrontmatter(t *testing.T) {
 			if stub.Published.Name != tt.wantName || stub.Published.Description != tt.wantDescription {
 				t.Errorf("published %q / %q, want %q / %q", stub.Published.Name, stub.Published.Description, tt.wantName, tt.wantDescription)
 			}
-			if got := strings.Contains(errOut.String(), "Warning: --description differs"); got != tt.wantWarning {
-				t.Errorf("warning shown = %v, want %v; stderr: %s", got, tt.wantWarning, errOut.String())
+			if tt.wantWarning == "" && strings.Contains(errOut.String(), "Warning") {
+				t.Errorf("unexpected warning: %s", errOut.String())
 			}
+			if !strings.Contains(errOut.String(), tt.wantWarning) {
+				t.Errorf("want warning containing %q, got: %s", tt.wantWarning, errOut.String())
+			}
+
 		})
 	}
 }

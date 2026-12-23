@@ -192,7 +192,7 @@ description: What the skill does and when to use it
 ---
 ```
 
-`--name` and `--description` default to the frontmatter values. The server rejects a skill without both fields, or whose frontmatter name differs from the published name. If a skill has no frontmatter, propose a name and description to the user and add them to `SKILL.md` before publishing. Subdirectories are packaged and preserved during install. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
+`--name` and `--description` default to the frontmatter values (skillsctl 0.2.4 and earlier require both flags). The server rejects a skill without both fields, or whose frontmatter name differs from the published name. If a skill has no frontmatter, propose a name and description to the user and add them to `SKILL.md` before publishing. Subdirectories are packaged and preserved during install. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
 
 Publishing a version is permanent - you cannot overwrite an existing version. Publish a new version instead.
 

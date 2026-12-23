@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -133,6 +134,7 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 		name     string
 		req      *skillsctlv1.PublishSkillRequest
 		wantCode connect.Code
+		wantMsg  string
 	}{
 		{
 			name: "valid publish",
@@ -153,6 +155,7 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Content:     []byte("# My Skill"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "must start with YAML frontmatter",
 		},
 		{
 			name: "invalid name",
@@ -160,9 +163,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "A",
 				Version:     "1.0.0",
 				Description: "desc",
-				Content:     []byte("content"),
+				Content:     skillMd("A", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "name must be",
 		},
 		{
 			name: "invalid version",
@@ -170,9 +174,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "my-skill",
 				Version:     "not-semver",
 				Description: "desc",
-				Content:     []byte("content"),
+				Content:     skillMd("my-skill", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "not valid semver",
 		},
 		{
 			name: "empty content",
@@ -183,6 +188,7 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Content:     nil,
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "content is required",
 		},
 		{
 			name: "empty description",
@@ -190,9 +196,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "my-skill",
 				Version:     "1.0.0",
 				Description: "",
-				Content:     []byte("content"),
+				Content:     skillMd("my-skill", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "description is required",
 		},
 	}
 
@@ -211,6 +218,9 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				if connectErr := new(connect.Error); errors.As(err, &connectErr) {
 					if connectErr.Code() != tt.wantCode {
 						t.Errorf("expected code %v, got %v: %s", tt.wantCode, connectErr.Code(), connectErr.Message())
+					}
+					if !strings.Contains(connectErr.Message(), tt.wantMsg) {
+						t.Errorf("expected message containing %q, got %q", tt.wantMsg, connectErr.Message())
 					}
 				} else {
 					t.Errorf("expected connect.Error, got %T: %v", err, err)
@@ -364,6 +374,9 @@ func TestPublishSkill_TarballValidated(t *testing.T) {
 	var connErr *connect.Error
 	if !errors.As(err, &connErr) || connErr.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("want InvalidArgument, got %v", err)
+	}
+	if !strings.Contains(connErr.Message(), "missing at tarball root") {
+		t.Errorf("want the tarball validation error, got %q", connErr.Message())
 	}
 }
 

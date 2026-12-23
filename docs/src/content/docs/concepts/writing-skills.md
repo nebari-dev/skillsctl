@@ -9,7 +9,7 @@ A skill is a directory containing a `SKILL.md` file and any supporting resources
 `SKILL.md` opens with YAML frontmatter, as defined by the open [Agent Skills specification](https://agentskills.io/specification). Two fields are required:
 
 - `name` - must match the name the skill is published under, because that is the directory it installs into
-- `description` - what the skill does and when to use it. Agents read this to decide whether to load the skill, so include the words a user would say
+- `description` - what the skill does and when to use it. Agents read this to decide whether to load the skill, so include the words a user would say. At most 1024 characters
 
 The registry rejects a publish that is missing either one. Other specification fields, such as `license` and `metadata`, are kept but not checked.
 

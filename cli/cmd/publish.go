@@ -114,6 +114,9 @@ func publishMetadata(warn io.Writer, content []byte, name, description string) (
 	if description == "" {
 		return "", "", errors.New("skill has no description: set it in the SKILL.md frontmatter")
 	}
+	if fm.Name != "" && name != fm.Name {
+		fmt.Fprintf(warn, "Warning: --name %q differs from the SKILL.md frontmatter name %q; they must match\n", name, fm.Name)
+	}
 	if fm.Description != "" && description != fm.Description {
 		fmt.Fprintln(warn, "Warning: --description differs from the SKILL.md frontmatter; agents read the frontmatter once the skill is installed")
 	}
