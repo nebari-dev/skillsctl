@@ -74,6 +74,13 @@ jobs:
           helm template test chart -f chart/ci/openshift-values.yaml > rendered.yaml
           grep -q 'runAsNonRoot: true' rendered.yaml
           if grep -nE 'runAsUser|fsGroup' rendered.yaml; then exit 1; fi
+      - name: Values set to false must stay false
+        run: |
+          helm template test chart -f chart/ci/nebari-values.yaml \
+            --set nebariapp.auth.enabled=false,nebariapp.auth.provisionClient=false > rendered.yaml
+          grep -q '^    enabled: false$' rendered.yaml
+          grep -q '^    provisionClient: false$' rendered.yaml
+          grep -q '^      automountServiceAccountToken: false$' rendered.yaml
 
   build:
     runs-on: ubuntu-latest
