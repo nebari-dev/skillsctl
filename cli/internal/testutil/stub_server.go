@@ -10,6 +10,8 @@ import (
 	"connectrpc.com/connect"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 	"github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1/skillsctlv1connect"
+
+	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 // StubRegistryService is a minimal ConnectRPC handler for CLI unit tests.
@@ -19,6 +21,12 @@ type StubRegistryService struct {
 	Skills     []*skillsctlv1.Skill
 	Content    map[string][]byte // keyed by skill name
 	PublishErr error             // if set, PublishSkill returns this error
+	// Tampered replaces the bytes served for a skill while the stub still
+	// checks and reports the digest of Content, like a compromised registry.
+	Tampered map[string][]byte
+	// NoDigest omits the digest from version metadata, like versions seeded by
+	// servers that did not record one.
+	NoDigest bool
 }
 
 func (s *StubRegistryService) ListSkills(_ context.Context, _ *connect.Request[skillsctlv1.ListSkillsRequest]) (*connect.Response[skillsctlv1.ListSkillsResponse], error) {
@@ -61,12 +69,19 @@ func (s *StubRegistryService) GetSkillContent(_ context.Context, req *connect.Re
 	if !ok {
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
-	if req.Msg.Digest != "" && req.Msg.Digest != "sha256:gooddigest" {
+	digest := skillpkg.Digest(content)
+	if s.NoDigest {
+		digest = ""
+	}
+	if req.Msg.Digest != "" && req.Msg.Digest != digest {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("digest mismatch"))
+	}
+	if tampered, ok := s.Tampered[req.Msg.Name]; ok {
+		content = tampered
 	}
 	return connect.NewResponse(&skillsctlv1.GetSkillContentResponse{
 		Content: content,
-		Version: &skillsctlv1.SkillVersion{Version: "1.0.0", Digest: "sha256:gooddigest"},
+		Version: &skillsctlv1.SkillVersion{Version: "1.0.0", Digest: digest},
 	}), nil
 }
 
@@ -116,6 +131,17 @@ func NewStubServerWithContent(t *testing.T, skills []*skillsctlv1.Skill, content
 func NewStubServerFull(t *testing.T, skills []*skillsctlv1.Skill, content map[string][]byte, publishErr error) *httptest.Server {
 	t.Helper()
 	stub := &StubRegistryService{Skills: skills, Content: content, PublishErr: publishErr}
+	mux := http.NewServeMux()
+	path, handler := skillsctlv1connect.NewRegistryServiceHandler(stub)
+	mux.Handle(path, handler)
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return ts
+}
+
+// NewStubServerFrom starts a test server for a caller-configured stub.
+func NewStubServerFrom(t *testing.T, stub *StubRegistryService) *httptest.Server {
+	t.Helper()
 	mux := http.NewServeMux()
 	path, handler := skillsctlv1connect.NewRegistryServiceHandler(stub)
 	mux.Handle(path, handler)

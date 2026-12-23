@@ -2,9 +2,7 @@ package registry
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"fmt"
 
 	"connectrpc.com/connect"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
@@ -82,7 +80,7 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 		}
 	}
 
-	digest := computeDigest(msg.Content)
+	digest := skillpkg.Digest(msg.Content)
 
 	skill := &skillsctlv1.Skill{
 		Name:        msg.Name,
@@ -152,10 +150,4 @@ func (s *Service) GetSkillContent(ctx context.Context, req *connect.Request[skil
 		Content: content,
 		Version: ver,
 	}), nil
-}
-
-// computeDigest returns a sha256 hex digest of the given content, prefixed with "sha256:".
-func computeDigest(content []byte) string {
-	h := sha256.Sum256(content)
-	return fmt.Sprintf("sha256:%x", h)
 }

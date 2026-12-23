@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/viper"
 
+	"github.com/nebari-dev/skillsctl/cli/internal/api"
 	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
@@ -178,6 +179,9 @@ func atomicWrite(destPath string, data []byte) error {
 }
 
 func mapInstallError(err error, name, version string) error {
+	if errors.Is(err, api.ErrDigestMismatch) {
+		return fmt.Errorf("downloaded content of %s failed verification, it may have been tampered with: %w", name, err)
+	}
 	var connectErr *connect.Error
 	if !errors.As(err, &connectErr) {
 		return err

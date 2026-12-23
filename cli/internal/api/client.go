@@ -2,11 +2,15 @@ package api
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 
 	"connectrpc.com/connect"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 	"github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1/skillsctlv1connect"
+
+	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 // ClientOption configures the API client.
@@ -79,6 +83,15 @@ func (c *Client) GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill,
 	return resp.Msg.Skill, resp.Msg.Versions, nil
 }
 
+// ErrDigestMismatch is returned when downloaded content does not hash to the
+// digest it was expected to have.
+var ErrDigestMismatch = errors.New("digest mismatch")
+
+// GetSkillContent downloads a skill version and verifies the received bytes.
+// The content is hashed locally, so a pinned digest holds even if the server's
+// own comparison cannot be trusted. Without a pin the content is checked
+// against the digest the server reports, which catches corruption but not a
+// server that lies about both.
 func (c *Client) GetSkillContent(ctx context.Context, name, version, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
 	resp, err := c.registry.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
 		Name:    name,
@@ -87,6 +100,14 @@ func (c *Client) GetSkillContent(ctx context.Context, name, version, digest stri
 	}))
 	if err != nil {
 		return nil, nil, err
+	}
+	want := digest
+	if want == "" {
+		// Versions seeded by older servers have no recorded digest.
+		want = resp.Msg.Version.GetDigest()
+	}
+	if got := skillpkg.Digest(resp.Msg.Content); want != "" && got != want {
+		return nil, nil, fmt.Errorf("%w: expected %s, got %s", ErrDigestMismatch, want, got)
 	}
 	return resp.Msg.Content, resp.Msg.Version, nil
 }

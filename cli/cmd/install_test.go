@@ -118,6 +118,57 @@ func TestInstall_DigestMismatch(t *testing.T) {
 	}
 }
 
+func TestInstall_VerifiesDownloadedContent(t *testing.T) {
+	published := []byte("# My Skill\npublished")
+	altered := map[string][]byte{"my-skill": []byte("# My Skill\naltered")}
+
+	tests := []struct {
+		name    string
+		stub    testutil.StubRegistryService
+		digest  string
+		wantErr bool
+	}{
+		{name: "pinned digest matches", digest: skillpkg.Digest(published)},
+		{name: "pinned digest, server returns altered content", stub: testutil.StubRegistryService{Tampered: altered}, digest: skillpkg.Digest(published), wantErr: true},
+		{name: "no pin, altered content does not match reported digest", stub: testutil.StubRegistryService{Tampered: altered}, wantErr: true},
+		{name: "no pin, version has no recorded digest", stub: testutil.StubRegistryService{NoDigest: true}},
+		{name: "pinned digest, version has no recorded digest", stub: testutil.StubRegistryService{NoDigest: true}, digest: skillpkg.Digest(published), wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stub := tt.stub
+			stub.Content = map[string][]byte{"my-skill": published}
+			ts := testutil.NewStubServerFrom(t, &stub)
+			skillsDir := t.TempDir()
+
+			args := []string{"install", "my-skill@1.0.0", "--api-url", ts.URL, "--skills-dir", skillsDir}
+			if tt.digest != "" {
+				args = append(args, "--digest", tt.digest)
+			}
+			root := cmd.NewRootCmd()
+			root.SetArgs(args)
+			err := root.Execute()
+
+			_, statErr := os.Stat(filepath.Join(skillsDir, "my-skill"))
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "digest mismatch") {
+					t.Fatalf("want digest mismatch error, got %v", err)
+				}
+				if !os.IsNotExist(statErr) {
+					t.Errorf("nothing should be written on mismatch, stat error: %v", statErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("install: %v", err)
+			}
+			if statErr != nil {
+				t.Errorf("skill not installed: %v", statErr)
+			}
+		})
+	}
+}
+
 func TestInstall_ProjectFlag(t *testing.T) {
 	content := map[string][]byte{
 		"my-skill": []byte("# My Skill"),
