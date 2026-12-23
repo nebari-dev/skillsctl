@@ -9,3 +9,16 @@ updates:
       actions:
         # Major versions come as separate PRs: CI does not run release.yml.
         update-types: [minor, patch]
+  # Go and its image do not move together: update the go directive in go.mod
+  # when the Dockerfile moves to a new Go version.
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        update-types: [minor, patch]
+  - package-ecosystem: docker
+    directory: /backend
+    schedule:
+      interval: weekly
