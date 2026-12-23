@@ -1,3 +1,8 @@
+---
+name: skillsctl-usage
+description: Use when finding, installing, updating, or publishing agent skills with the skillsctl CLI, or when skillsctl is missing, not configured, or not authenticated. Covers locating the binary, registry setup, login, search, install, and publish.
+---
+
 # skillsctl - Skill Registry CLI
 
 You have access to `skillsctl`, a CLI tool for discovering, installing, and publishing Claude Code skills from a shared registry.
@@ -161,28 +166,33 @@ A skill is a directory containing `SKILL.md` plus any supporting files (scripts,
 
 To publish an already-installed skill, use the installed directory:
 ```bash
-skillsctl publish --name review-iac --version 1.0.0 \
-  --description "Review IaC pull requests" \
-  --dir ~/.claude/skills/review-iac
+skillsctl publish --dir ~/.claude/skills/review-iac --version 1.0.0
 ```
 
 ### Publish command
 
 ```bash
 skillsctl publish \
-  --name my-skill \
-  --version 1.0.0 \
-  --description "What this skill does" \
   --dir ./my-skill \
+  --version 1.0.0 \
   --tag go \
   --tag testing \
   --changelog "Initial release"
 ```
 
-Required flags: `--name`, `--version`, `--description`, `--dir`
-Optional flags: `--tag` (repeatable), `--changelog`
+Required flags: `--version`, `--dir`
+Optional flags: `--tag` (repeatable), `--changelog`, `--name`, `--description`
 
-The directory must contain `SKILL.md` at its root. Subdirectories are packaged and preserved during install. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
+The directory must contain `SKILL.md` at its root, opening with YAML frontmatter:
+
+```markdown
+---
+name: my-skill
+description: What the skill does and when to use it
+---
+```
+
+`--name` and `--description` default to the frontmatter values (skillsctl 0.2.4 and earlier require both flags). The server rejects a skill without both fields, or whose frontmatter name differs from the published name. If a skill has no frontmatter, propose a name and description to the user and add them to `SKILL.md` before publishing. Subdirectories are packaged and preserved during install. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
 
 Publishing a version is permanent - you cannot overwrite an existing version. Publish a new version instead.
 
@@ -203,7 +213,7 @@ skillsctl install <interesting-skill>
 skillsctl auth login
 
 # Publish it
-skillsctl publish --name my-skill --version 1.0.0 --description "Does X" --dir ./my-skill --tag relevant-tag
+skillsctl publish --dir ./my-skill --version 1.0.0 --tag relevant-tag
 ```
 
 ### "I want to publish all my installed skills"
@@ -211,7 +221,7 @@ skillsctl publish --name my-skill --version 1.0.0 --description "Does X" --dir .
 1. List installed skills: `ls ~/.claude/skills/`
 2. Check what's already published: `skillsctl explore`
 3. For each installed skill not yet in the registry:
-   - Read the skill's SKILL.md frontmatter to extract name and description
+   - Check that its SKILL.md frontmatter has a name, matching the directory, and a description
    - Generate reasonable tags from the skill's description and content
    - Publish with version `1.0.0` (or the next version if already published)
    - Use the installed directory: `--dir ~/.claude/skills/<name>`

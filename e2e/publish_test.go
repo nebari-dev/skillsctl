@@ -12,7 +12,7 @@ import (
 func TestPublishThenExplore(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "pub-explore")
-	content := "---\nname: test-skill\n---\nThis is e2e test content."
+	content := testutil.SkillMd(name, "This is e2e test content.")
 
 	// Publish a skill.
 	testutil.PublishSkill(t, r, name, "1.0.0", content)

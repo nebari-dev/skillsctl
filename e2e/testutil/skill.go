@@ -9,6 +9,11 @@ import (
 	"testing"
 )
 
+// SkillMd returns SKILL.md content with the frontmatter publishing requires.
+func SkillMd(name, body string) string {
+	return "---\nname: " + name + "\ndescription: An e2e test skill.\n---\n" + body
+}
+
 // PublishSkill publishes a skill via the CLI binary. It creates a temp
 // directory containing SKILL.md with the given content and runs `publish --dir`.
 // Fails the test on non-zero exit. Returns the Result for digest extraction.

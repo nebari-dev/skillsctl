@@ -34,10 +34,8 @@ Each version can include a changelog message. Pass it with `--changelog` when pu
 
 ```bash
 skillsctl publish \
-  --name my-skill \
+  --dir ./my-skill \
   --version 1.1.0 \
-  --description "..." \
-  --file my-skill.md \
   --changelog "add output format instructions, fix typo in section 2"
 ```
 

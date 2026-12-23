@@ -18,6 +18,11 @@ sql-writer/
 And put this in `sql-writer/SKILL.md`:
 
 ```markdown
+---
+name: sql-writer
+description: Helps write and optimize PostgreSQL queries. Use when asked to write, review, or speed up SQL.
+---
+
 # SQL Query Writer
 
 You help write and optimize SQL queries for PostgreSQL databases.
@@ -54,16 +59,16 @@ ORDER BY u.id;
 ```
 ```
 
+The frontmatter between the `---` lines is required: `name` identifies the skill, and agents read `description` to decide when to use it. See [Writing skills](/concepts/writing-skills/).
+
 ## Publish the skill
 
 Use `skillsctl publish` with the required flags:
 
 ```bash
 skillsctl publish \
-  --name sql-writer \
-  --version 1.0.0 \
-  --description "Helps write and optimize PostgreSQL queries" \
   --dir ./sql-writer \
+  --version 1.0.0 \
   --tag sql \
   --tag database \
   --changelog "initial release"
@@ -73,10 +78,10 @@ Flags:
 
 | Flag | Required | Description |
 |------|----------|-------------|
-| `--name` | yes | Skill identifier (lowercase, hyphens allowed) |
 | `--version` | yes | Semantic version (e.g. `1.0.0`) |
-| `--description` | yes | Short description shown in `explore` |
 | `--dir` | yes | Path to the skill directory (must contain `SKILL.md` at its root) |
+| `--name` | no | Skill identifier. Defaults to the frontmatter `name`, which it must match |
+| `--description` | no | Short description shown in `explore`. Defaults to the frontmatter `description` |
 | `--tag` | no | Tag for filtering (repeatable) |
 | `--changelog` | no | Release notes for this version |
 
@@ -95,25 +100,19 @@ The digest is printed inline. Save it if you want to share a verified install co
 Once published, a version cannot be overwritten. If you try:
 
 ```bash
-skillsctl publish \
-  --name sql-writer \
-  --version 1.0.0 \
-  --description "..." \
-  --file sql-writer.md
+skillsctl publish --dir ./sql-writer --version 1.0.0
 ```
 
 ```
-Error: version already exists: sql-writer@1.0.0
+Error: version 1.0.0 of sql-writer already exists
 ```
 
 To release an update, increment the version:
 
 ```bash
 skillsctl publish \
-  --name sql-writer \
-  --version 1.1.0 \
-  --description "Helps write and optimize PostgreSQL queries" \
   --dir ./sql-writer \
+  --version 1.1.0 \
   --tag sql \
   --tag database \
   --changelog "add CTE guidance and index recommendations"
@@ -127,7 +126,7 @@ On a server configured with OIDC, you must be logged in before publishing:
 
 ```bash
 skillsctl auth login
-skillsctl publish --name ... --version ... --description ... --dir ...
+skillsctl publish --dir ./sql-writer --version 1.0.0
 ```
 
 Run `skillsctl auth login` and follow the device flow prompt in your browser. The CLI discovers the OIDC issuer URL automatically from the server.

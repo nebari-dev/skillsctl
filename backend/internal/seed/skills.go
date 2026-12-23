@@ -6,7 +6,7 @@ func DefaultSkills(skillsctlUsageContent []byte) []Skill {
 	return []Skill{
 		{
 			Name:        "skillsctl-usage",
-			Description: "Guide for discovering, installing, and publishing Claude Code skills via the skillsctl CLI",
+			Description: "Use when finding, installing, updating, or publishing agent skills with the skillsctl CLI, or when skillsctl is missing, not configured, or not authenticated. Covers locating the binary, registry setup, login, search, install, and publish.",
 			Tags:        []string{"cli", "getting-started"},
 			Content:     skillsctlUsageContent,
 		},

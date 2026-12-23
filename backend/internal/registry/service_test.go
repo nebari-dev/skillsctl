@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -133,6 +134,7 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 		name     string
 		req      *skillsctlv1.PublishSkillRequest
 		wantCode connect.Code
+		wantMsg  string
 	}{
 		{
 			name: "valid publish",
@@ -141,8 +143,19 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Version:     "1.0.0",
 				Description: "A useful skill",
 				Tags:        []string{"go", "testing"},
+				Content:     skillMd("my-skill", "# My Skill"),
+			},
+		},
+		{
+			name: "content without frontmatter",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "my-skill",
+				Version:     "1.0.0",
+				Description: "A useful skill",
 				Content:     []byte("# My Skill"),
 			},
+			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "must start with YAML frontmatter",
 		},
 		{
 			name: "invalid name",
@@ -150,9 +163,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "A",
 				Version:     "1.0.0",
 				Description: "desc",
-				Content:     []byte("content"),
+				Content:     skillMd("A", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "name must be",
 		},
 		{
 			name: "invalid version",
@@ -160,9 +174,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "my-skill",
 				Version:     "not-semver",
 				Description: "desc",
-				Content:     []byte("content"),
+				Content:     skillMd("my-skill", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "not valid semver",
 		},
 		{
 			name: "empty content",
@@ -173,6 +188,7 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Content:     nil,
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "content is required",
 		},
 		{
 			name: "empty description",
@@ -180,9 +196,10 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Name:        "my-skill",
 				Version:     "1.0.0",
 				Description: "",
-				Content:     []byte("content"),
+				Content:     skillMd("my-skill", "content"),
 			},
 			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "description is required",
 		},
 	}
 
@@ -201,6 +218,9 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				if connectErr := new(connect.Error); errors.As(err, &connectErr) {
 					if connectErr.Code() != tt.wantCode {
 						t.Errorf("expected code %v, got %v: %s", tt.wantCode, connectErr.Code(), connectErr.Message())
+					}
+					if !strings.Contains(connectErr.Message(), tt.wantMsg) {
+						t.Errorf("expected message containing %q, got %q", tt.wantMsg, connectErr.Message())
 					}
 				} else {
 					t.Errorf("expected connect.Error, got %T: %v", err, err)
@@ -254,7 +274,7 @@ func TestRegistryService_GetSkillContent(t *testing.T) {
 		Name:        "my-skill",
 		Version:     "1.0.0",
 		Description: "A useful skill",
-		Content:     []byte("# My Skill\nContent here"),
+		Content:     skillMd("my-skill", "# My Skill\nContent here"),
 	}))
 	if err != nil {
 		t.Fatalf("setup publish: %v", err)
@@ -322,7 +342,7 @@ func TestRegistryService_GetSkillContent_Unauthenticated(t *testing.T) {
 		Name:        "my-skill",
 		Version:     "1.0.0",
 		Description: "A useful skill",
-		Content:     []byte("# My Skill"),
+		Content:     skillMd("my-skill", "# My Skill"),
 	}))
 	if err != nil {
 		t.Fatalf("setup publish: %v", err)
@@ -355,17 +375,25 @@ func TestPublishSkill_TarballValidated(t *testing.T) {
 	if !errors.As(err, &connErr) || connErr.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("want InvalidArgument, got %v", err)
 	}
+	if !strings.Contains(connErr.Message(), "missing at tarball root") {
+		t.Errorf("want the tarball validation error, got %q", connErr.Message())
+	}
 }
 
 func TestPublishSkill_LegacySingleFileStillAccepted(t *testing.T) {
 	svc := registry.NewService(store.NewMemory(nil), registry.WithLimits(skillpkg.DefaultLimits()))
 	ctx := auth.WithClaims(context.Background(), &auth.Claims{Subject: "user-123", Email: "user@example.com"})
 	_, err := svc.PublishSkill(ctx, connect.NewRequest(&skillsctlv1.PublishSkillRequest{
-		Name: "demo", Version: "0.1.0", Description: "d", Content: []byte("# SKILL.md\n"),
+		Name: "demo", Version: "0.1.0", Description: "d", Content: skillMd("demo", "# SKILL.md\n"),
 	}))
 	if err != nil {
 		t.Fatalf("legacy single-file publish failed: %v", err)
 	}
+}
+
+// skillMd returns SKILL.md content with the frontmatter publishing requires.
+func skillMd(name, body string) []byte {
+	return []byte("---\nname: " + name + "\ndescription: Test skill.\n---\n" + body)
 }
 
 func buildTarGzNoSkillMd(t *testing.T) []byte {

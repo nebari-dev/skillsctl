@@ -8,6 +8,7 @@ import (
 	"github.com/nebari-dev/skillsctl/backend/internal/store"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 	"github.com/nebari-dev/skillsctl/internal/skillpkg"
+	"github.com/nebari-dev/skillsctl/skills"
 )
 
 func TestRun(t *testing.T) {
@@ -105,6 +106,28 @@ func TestRun_RecordsDigest(t *testing.T) {
 			}
 			if ver.SizeBytes != int64(len(tt.content)) {
 				t.Errorf("SizeBytes = %d, want %d", ver.SizeBytes, len(tt.content))
+			}
+		})
+	}
+}
+
+// Seeding writes to the store directly, so it skips the publish-time check.
+func TestDefaultSkills_Frontmatter(t *testing.T) {
+	content, err := skills.FS.ReadFile("skillsctl-usage.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range seed.DefaultSkills(content) {
+		t.Run(s.Name, func(t *testing.T) {
+			if err := skillpkg.CheckFrontmatter(s.Content, s.Name); err != nil {
+				t.Fatal(err)
+			}
+			fm, err := skillpkg.ParseFrontmatter(s.Content)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if fm.Description != s.Description {
+				t.Errorf("registry description %q differs from frontmatter %q", s.Description, fm.Description)
 			}
 		})
 	}

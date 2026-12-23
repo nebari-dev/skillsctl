@@ -12,7 +12,7 @@ import (
 func TestDuplicateVersionFails(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "dup-version")
-	content := "---\nname: dup-test\n---\nDuplicate test."
+	content := testutil.SkillMd(name, "Duplicate test.")
 
 	testutil.PublishSkill(t, r, name, "1.0.0", content)
 

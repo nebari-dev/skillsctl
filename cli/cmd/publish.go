@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"io"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -25,29 +26,29 @@ func addPublishCmd(root *cobra.Command) {
 		Short: "Publish a skill to the registry",
 		Long: `Package a skill directory and upload it to the registry.
 
-The directory passed via --dir must contain SKILL.md at its root;
-subdirectories (scripts/, references/, assets/) are packaged and
+The directory passed via --dir must contain SKILL.md at its root, opening
+with YAML frontmatter that sets the skill's name and description.
+Subdirectories (scripts/, references/, assets/) are packaged and
 preserved on install. Versions are immutable once published, so each
 publish must use a new --version.`,
 		Example: `  # Publish the first version of a skill
-  skillsctl publish \
-    --name git-conventional \
-    --version 1.0.0 \
-    --description "Enforce conventional commit messages" \
-    --dir ./git-conventional
+  skillsctl publish --dir ./git-conventional --version 1.0.0
 
   # Publish with tags and a changelog
   skillsctl publish \
-    --name git-conventional \
-    --version 1.1.0 \
-    --description "Enforce conventional commit messages" \
     --dir ./git-conventional \
+    --version 1.1.0 \
     --tag git --tag commits \
     --changelog "Add breaking-change detection"`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			content, err := skillpkg.Pack(dirPath)
 			if err != nil {
 				return fmt.Errorf("pack %s: %w", dirPath, err)
+			}
+
+			name, description, err = publishMetadata(cmd.ErrOrStderr(), content, name, description)
+			if err != nil {
+				return err
 			}
 
 			client := getClientCtx(cmd.Context())
@@ -74,19 +75,52 @@ publish must use a new --version.`,
 		},
 	}
 
-	publishCmd.Flags().StringVar(&name, "name", "", "Skill name (lowercase, 2-64 chars, alphanumeric and hyphens)")
+	publishCmd.Flags().StringVar(&name, "name", "", "Skill name (lowercase, 2-64 chars, alphanumeric and hyphens); defaults to the SKILL.md frontmatter name, which it must match")
 	publishCmd.Flags().StringVar(&version, "version", "", "Semantic version, e.g. 1.0.0; must be unique for this skill")
-	publishCmd.Flags().StringVar(&description, "description", "", "Short description shown in 'skillsctl explore'")
+	publishCmd.Flags().StringVar(&description, "description", "", "Short description shown in 'skillsctl explore'; defaults to the SKILL.md frontmatter description")
 	publishCmd.Flags().StringVar(&dirPath, "dir", "", "Path to the skill directory; must contain SKILL.md at its root")
 	publishCmd.Flags().StringSliceVar(&tags, "tag", nil, "Tag for filtering in 'explore' (repeatable)")
 	publishCmd.Flags().StringVar(&changelog, "changelog", "", "Release notes for this version")
 
-	_ = publishCmd.MarkFlagRequired("name")
 	_ = publishCmd.MarkFlagRequired("version")
-	_ = publishCmd.MarkFlagRequired("description")
 	_ = publishCmd.MarkFlagRequired("dir")
 
 	root.AddCommand(publishCmd)
+}
+
+// publishMetadata fills in the name and description that were not passed as
+// flags from the SKILL.md frontmatter. Frontmatter problems are only fatal here
+// when a value is missing; whether the content may be published is the server's
+// decision.
+func publishMetadata(warn io.Writer, content []byte, name, description string) (string, string, error) {
+	skillMd, err := skillpkg.ReadSkillMd(content)
+	if err != nil {
+		return "", "", err
+	}
+	fm, err := skillpkg.ParseFrontmatter(skillMd)
+	if err != nil && (name == "" || description == "") {
+		return "", "", fmt.Errorf("cannot read the skill's name and description: %w", err)
+	}
+
+	if name == "" {
+		name = fm.Name
+	}
+	if name == "" {
+		return "", "", errors.New("skill has no name: set it in the SKILL.md frontmatter")
+	}
+	if description == "" {
+		description = fm.Description
+	}
+	if description == "" {
+		return "", "", errors.New("skill has no description: set it in the SKILL.md frontmatter")
+	}
+	if fm.Name != "" && name != fm.Name {
+		fmt.Fprintf(warn, "Warning: --name %q differs from the SKILL.md frontmatter name %q; they must match\n", name, fm.Name)
+	}
+	if fm.Description != "" && description != fm.Description {
+		fmt.Fprintln(warn, "Warning: --description differs from the SKILL.md frontmatter; agents read the frontmatter once the skill is installed")
+	}
+	return name, description, nil
 }
 
 func mapPublishError(err error, name, version string) error {
