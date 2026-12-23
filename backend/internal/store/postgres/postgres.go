@@ -42,14 +42,15 @@ func OpenRepository(ctx context.Context, cfg Config) (*sqlstore.Repository, erro
 	if err := checkPrefix(cfg.TablePrefix); err != nil {
 		return nil, err
 	}
-	// pgx leaves the password out of the errors it returns.
 	connCfg, err := pgx.ParseConfig(cfg.URL)
 	if err != nil {
-		return nil, fmt.Errorf("parse postgres URL: %w", err)
+		// The pgx error quotes the string and can miss the password in it.
+		return nil, errors.New("parse postgres URL: not a valid postgres:// URL or key=value connection string")
 	}
 
 	db := stdlib.OpenDB(*connCfg)
 	db.SetMaxOpenConns(maxConns)
+	db.SetMaxIdleConns(maxConns)
 	// Replace connections now and then, so a failover or DNS change is noticed.
 	db.SetConnMaxLifetime(30 * time.Minute)
 	db.SetConnMaxIdleTime(5 * time.Minute)
@@ -87,7 +88,9 @@ func dialect(n names) sqlstore.Dialect {
 		// for another publish to finish.
 		Now:     "clock_timestamp()",
 		LockRow: " FOR UPDATE",
-		Rebind:  rebind,
+		// The database or role can have another default.
+		Isolation: sql.LevelReadCommitted,
+		Rebind:    rebind,
 		AnyTag: func(placeholders string) string {
 			return "EXISTS (SELECT 1 FROM jsonb_array_elements_text(tags) AS tag WHERE tag IN (" + placeholders + "))"
 		},

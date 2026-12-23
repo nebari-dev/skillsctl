@@ -232,7 +232,7 @@ externalDatabase:
   existingSecret: skillsctl-db
 ```
 
-If a private CA signed the database certificate, add that CA to [`caBundle`](#private-ca). Upgrades roll the replicas one at a time. After changing the Secret, restart the server with `kubectl rollout restart deployment/skillsctl`.
+If a private CA signed the database certificate, add that CA to [`caBundle`](#private-ca). Upgrades replace the replicas gradually, so the registry stays available. After changing the Secret, restart the server with `kubectl rollout restart deployment/skillsctl`.
 
 Switching an existing release to PostgreSQL starts with an empty registry. Skills are not copied, and the old PVC is kept.
 

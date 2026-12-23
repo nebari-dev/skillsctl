@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -103,19 +104,79 @@ func withParam(t *testing.T, raw, key, value string) string {
 
 func TestConformance(t *testing.T) {
 	tests := []struct {
-		name, prefix, timezone string
+		name, prefix string
+		param, value string // a session setting
 	}{
-		{name: "schema", timezone: "UTC"},
-		{name: "schema and prefix", prefix: "skillsctl_", timezone: "UTC"},
-		{name: "session outside UTC", timezone: "Asia/Kolkata"},
+		{name: "schema", param: "timezone", value: "UTC"},
+		{name: "schema and prefix", prefix: "skillsctl_", param: "timezone", value: "UTC"},
+		{name: "session outside UTC", param: "timezone", value: "Asia/Kolkata"},
+		{name: "stricter default isolation", param: "default_transaction_isolation", value: "serializable"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			storetest.Run(t, func(t *testing.T) [2]store.Repository {
-				cfg := Config{URL: withParam(t, testURL(t), "timezone", tt.timezone), Schema: newSchema(t), TablePrefix: tt.prefix}
+				cfg := Config{URL: withParam(t, testURL(t), tt.param, tt.value), Schema: newSchema(t), TablePrefix: tt.prefix}
 				return [2]store.Repository{open(t, cfg), open(t, cfg)}
 			})
+		})
+	}
+}
+
+// A publish that waited for another one must not record the time it started.
+func TestUpdatedAtAfterWaiting(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	schema := newSchema(t)
+	repo := open(t, Config{URL: testURL(t), Schema: schema})
+	publishOne(t, repo, "demo")
+
+	tx, err := adminDB(t).BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, "SELECT 1 FROM "+schema+".skills WHERE name = 'demo' FOR UPDATE"); err != nil {
+		t.Fatal(err)
+	}
+
+	published := make(chan error, 1)
+	go func() {
+		published <- repo.CreateSkillVersion(ctx,
+			&skillsctlv1.Skill{Name: "demo", Owner: "ann"}, &skillsctlv1.SkillVersion{Version: "2.0.0"}, []byte("x"))
+	}()
+	for waiting := false; !waiting; {
+		err := tx.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))").Scan(&waiting)
+		if err != nil {
+			t.Fatalf("waiting for the publish to block: %v", err)
+		}
+	}
+	var released time.Time
+	if err := tx.QueryRowContext(ctx, "SELECT clock_timestamp()").Scan(&released); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-published; err != nil {
+		t.Fatal(err)
+	}
+	skill, _, err := repo.GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := skill.UpdatedAt.AsTime(); got.Before(released) {
+		t.Errorf("updated_at %v is before the lock was released at %v", got, released)
+	}
+}
+
+func TestKeywordSchemas(t *testing.T) {
+	for _, schema := range []string{"user", "order", "default"} {
+		t.Run(schema, func(t *testing.T) {
+			_, err := OpenRepository(context.Background(), Config{URL: testURL(t), Schema: schema})
+			if err == nil || !strings.Contains(err.Error(), "SQL key word") {
+				t.Errorf("got %v, want a key word error", err)
+			}
 		})
 	}
 }
@@ -232,6 +293,7 @@ func TestOpenRepository_Errors(t *testing.T) {
 	}{
 		{name: "malformed URL", cfg: Config{URL: "postgres://user:hunter2@host:notaport/db"}, wantErr: "parse postgres URL"},
 		{name: "malformed key=value string", cfg: Config{URL: "host=h password=hunter2 port=x"}, wantErr: "parse postgres URL"},
+		{name: "spaces around the equals sign", cfg: Config{URL: "host=h password = hunter2 port=x"}, wantErr: "parse postgres URL"},
 		{name: "unreachable server", cfg: Config{URL: unreachable}, wantErr: "connect to postgres"},
 		{name: "invalid prefix", cfg: Config{URL: unreachable, TablePrefix: `x"; DROP`}, wantErr: "invalid table prefix"},
 	}

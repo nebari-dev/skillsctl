@@ -27,13 +27,15 @@ The server uses SQLite unless you give it a PostgreSQL connection string. Postgr
 | `SKILLSCTL_DB_SCHEMA` | the connection's current schema, usually `public` | Schema that holds all tables. Created if it does not exist and the role is allowed to create schemas. |
 | `SKILLSCTL_DB_TABLE_PREFIX` | none | Prefix for every table and index name, such as `skillsctl_`. Lets several applications share a schema. |
 
-Schema names and prefixes can contain lowercase letters, digits and underscores, and cannot start with a digit. A prefix can be up to 32 characters long. The server refuses to start if you set either one without `SKILLSCTL_DB_URL`.
+Schema names and prefixes can contain lowercase letters, digits and underscores, and cannot start with a digit. A schema name cannot be an SQL key word such as `user`. A prefix can be up to 32 characters long. The server refuses to start if you set either one without `SKILLSCTL_DB_URL`.
 
 The database must already exist. The role needs permission to create tables in the schema, because the server runs its own migrations. Servers that start at the same time wait for each other to finish migrating.
 
 Set the schema and prefix before the first start. If you change them later, the server creates new, empty tables and leaves the old ones in place.
 
 Use `sslmode=verify-full` in production. The PostgreSQL default, `prefer`, does not check the server's certificate and falls back to an unencrypted connection. If you use a connection pooler such as PgBouncer, run it in session mode, because migrations take a session-level lock.
+
+`GET /healthz` reports that the server is running. It does not check the database, so monitor that separately.
 
 Switching an existing server from SQLite to PostgreSQL does not copy its skills. They have to be published again.
 

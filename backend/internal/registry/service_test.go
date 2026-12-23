@@ -191,6 +191,30 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 			wantMsg:  "content is required",
 		},
 		{
+			name: "NUL in description",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "nul-skill",
+				Version:     "1.0.0",
+				Description: "a\x00b",
+				Changelog:   "",
+				Content:     skillMd("nul-skill", "x"),
+			},
+			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "NUL",
+		},
+		{
+			name: "NUL in changelog",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "nul-skill",
+				Version:     "1.0.0",
+				Description: "d",
+				Changelog:   "a\x00b",
+				Content:     skillMd("nul-skill", "x"),
+			},
+			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "NUL",
+		},
+		{
 			name: "empty description",
 			req: &skillsctlv1.PublishSkillRequest{
 				Name:        "my-skill",

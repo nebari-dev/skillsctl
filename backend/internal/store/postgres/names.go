@@ -43,6 +43,21 @@ func checkPrefix(prefix string) error {
 	return nil
 }
 
+// checkUnquoted also rejects key words such as user, which only Postgres knows.
+func checkUnquoted(ctx context.Context, db *sql.DB, schema string) error {
+	if err := checkSchema(schema); err != nil {
+		return err
+	}
+	var ok bool
+	if err := db.QueryRowContext(ctx, "SELECT quote_ident($1::text) = $1::text", schema).Scan(&ok); err != nil {
+		return fmt.Errorf("check schema name: %w", err)
+	}
+	if !ok {
+		return fmt.Errorf("invalid schema %q: it is an SQL key word", schema)
+	}
+	return nil
+}
+
 // resolveSchema returns the schema to use, creating the configured one if it
 // does not exist.
 func resolveSchema(ctx context.Context, db *sql.DB, schema string) (string, error) {
@@ -54,10 +69,10 @@ func resolveSchema(ctx context.Context, db *sql.DB, schema string) (string, erro
 		if !current.Valid {
 			return "", errors.New("the connection has no current schema: configure a schema name")
 		}
-		return current.String, checkSchema(current.String)
+		return current.String, checkUnquoted(ctx, db, current.String)
 	}
 
-	if err := checkSchema(schema); err != nil {
+	if err := checkUnquoted(ctx, db, schema); err != nil {
 		return "", err
 	}
 	// Look first: CREATE SCHEMA IF NOT EXISTS needs permission to create schemas

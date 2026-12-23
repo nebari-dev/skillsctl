@@ -34,6 +34,9 @@ type Dialect struct {
 	// LockRow is appended to a SELECT to lock the row until the transaction
 	// ends. Leave it empty if the engine allows only one writer.
 	LockRow string
+	// Isolation is the level publishing runs at. LockRow only works at read
+	// committed, where a statement sees what was committed while it waited.
+	Isolation sql.IsolationLevel
 	// Rebind converts ? parameters to the engine's own syntax. Nil keeps them.
 	Rebind func(query string) string
 	// AnyTag returns a condition that is true when the tags column contains any
@@ -178,7 +181,7 @@ func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Sk
 }
 
 func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: r.dialect.Isolation})
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}

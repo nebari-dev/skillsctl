@@ -17,6 +17,11 @@ var migrationFiles embed.FS
 
 // migrations lists the migration files in order. The position, starting at 1,
 // is the version, so only append.
+//
+// During a rolling upgrade the previous release keeps running against the new
+// tables, so a migration must not break it. The server does not listen until
+// migrations finish: before adding a slow one, give the chart a startupProbe, or
+// the liveness probe will kill the pod partway through.
 var migrations = []string{
 	"migrations/001_initial.sql",
 }
