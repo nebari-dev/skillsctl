@@ -2,6 +2,7 @@ package cmd_test
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -122,6 +123,26 @@ func TestPublish_AlreadyExists(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "already exists") {
 		t.Errorf("expected 'already exists' message, got: %v", err)
+	}
+}
+
+func TestPublish_AlreadyExistsMessage(t *testing.T) {
+	tests := []struct{ name, message, want string }{
+		{name: "from the server", message: "already exists: demo@v1.0.0, and 1.0.0 is the same version", want: "already exists: demo@v1.0.0, and 1.0.0 is the same version"},
+		{name: "line break and escape sequence", message: "already exists\nPublished \x1b[2J", want: `already exists Published \x1b[2J`},
+		{name: "blank", message: " \n", want: "version 1.0.0 of demo already exists"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := testutil.NewStubServerFull(t, nil, nil, connect.NewError(connect.CodeAlreadyExists, errors.New(tt.message)))
+			root := cmd.NewRootCmd()
+			root.SetOut(&bytes.Buffer{})
+			root.SetErr(&bytes.Buffer{})
+			root.SetArgs([]string{"publish", "--name", "demo", "--version", "1.0.0", "--description", "d", "--dir", writeSkillDir(t), "--api-url", ts.URL})
+			if err := root.Execute(); err == nil || err.Error() != tt.want {
+				t.Errorf("error = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }
 

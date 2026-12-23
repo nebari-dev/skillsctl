@@ -41,6 +41,8 @@ func CheckNewVersion(name, version string, existing []*skillsctlv1.SkillVersion)
 		if v.Version == version {
 			return fmt.Errorf("%w: version %s of %s", ErrAlreadyExists, version, name)
 		}
+	}
+	for _, v := range existing {
 		// CompareVersions says that all invalid versions are the same.
 		if CompareVersions(v.Version, version) == 0 && semver.IsValid("v"+strings.TrimPrefix(version, "v")) {
 			return fmt.Errorf("%w: %s@%s, and %s is the same version", ErrAlreadyExists, name, v.Version, version)

@@ -258,6 +258,6 @@ skillsctl auth login
 - **"Cannot reach server"** - check `skillsctl config get api_url` and verify the server is reachable
 - **"Not authenticated"** - run `skillsctl auth login`
 - **"Server does not require authentication"** - the registry is running in dev mode, no login needed
-- **"Version X already exists"** - versions are immutable, bump the version number
+- **"already exists"** - versions are immutable, bump the version number. A leading `v` or build metadata such as `+build.5` does not make a new version
 - **"was unpublished"** - the owner removed this version, and the message gives their reason if they left one. Run `skillsctl explore show <name>` to see which versions are left, and ask the user before you install another one
 - **"Permission denied"** - you're not the owner of this skill (only the original publisher can update it)

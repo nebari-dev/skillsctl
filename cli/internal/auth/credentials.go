@@ -2,8 +2,11 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 )
 
@@ -105,6 +108,12 @@ func LoadTokenRaw(path string) (*CachedToken, error) {
 }
 
 // DeleteToken removes the credentials file. No error if missing.
-func DeleteToken(path string) {
-	_ = os.Remove(path)
+func DeleteToken(path string) error {
+	err := os.Remove(path)
+	// Removing a missing file can also fail in other ways, such as on a read-only
+	// file system.
+	if _, statErr := os.Lstat(path); errors.Is(statErr, fs.ErrNotExist) || errors.Is(statErr, syscall.ENOTDIR) {
+		return nil
+	}
+	return err
 }

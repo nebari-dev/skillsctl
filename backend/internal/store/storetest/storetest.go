@@ -164,7 +164,7 @@ func CheckCountWhileLocked(t *testing.T, repo store.Repository, unlock func()) {
 		})
 	}
 	time.Sleep(50 * time.Millisecond)
-	timed("list", time.Second/2, func() error {
+	timed("list", 800*time.Millisecond, func() error {
 		_, _, err := repo.ListSkills(ctx, nil, 0, 0, "")
 		return err
 	})

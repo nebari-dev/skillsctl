@@ -47,6 +47,10 @@ func Revoke(ctx context.Context, tok *CachedToken) error {
 		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
+	// After most redirects, Go gets the new page without sending the token.
+	if resp.Request.Method != http.MethodPost {
+		return errors.New("the revocation endpoint redirected to another page")
+	}
 	// Providers also answer 200 for a token that is no longer valid.
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("unexpected status %d from revocation endpoint", resp.StatusCode)

@@ -22,7 +22,7 @@ skillsctl auth logout
 
 ## login
 
-Fetches OIDC configuration from the server (`GET /auth/config`), then starts a device authorization flow. You are given a URL and a user code to enter in a browser. Once you authorize in the browser, the CLI caches the ID token, refresh token, and token endpoint at `~/.config/skillsctl/credentials.json`. After the initial login, the CLI silently refreshes the ID token as needed (see [Auth model](/concepts/auth/#silent-token-refresh)), so you typically log in once per session lifespan (hours) rather than once per command.
+Fetches OIDC configuration from the server (`GET /auth/config`), then starts a device authorization flow. You are given a URL and a user code to enter in a browser. Once you authorize in the browser, the CLI caches the ID token, the refresh token and the endpoints to use and revoke it at `~/.config/skillsctl/credentials.json`. After the initial login, the CLI silently refreshes the ID token as needed (see [Auth model](/concepts/auth/#silent-token-refresh)), so you typically log in once per session lifespan (hours) rather than once per command.
 
 ```bash
 skillsctl auth login
@@ -82,11 +82,14 @@ skillsctl auth logout
 Logged out
 ```
 
-If the refresh token can't be revoked, the command prints a warning and still logs you out on this machine. This happens when:
+If the CLI can't confirm that the refresh token is revoked, it prints a warning and still logs you out on this machine. This happens when:
 
 - The provider can't be reached or refuses the request. An administrator can end the session at the provider instead.
 - The provider has no revocation endpoint, or has it on another host than the issuer.
+- The credentials file is damaged.
 - You logged in with 0.3.2 or older, which didn't save the endpoint. If you still need the token revoked, an administrator has to end the session.
+
+If the credentials file can't be deleted, the command fails and you are still logged in.
 
 ## Credentials file
 
