@@ -118,7 +118,9 @@ func TestDeleteToken(t *testing.T) {
 		t.Fatalf("write file: %v", err)
 	}
 
-	auth.DeleteToken(path)
+	if err := auth.DeleteToken(path); err != nil {
+		t.Fatal(err)
+	}
 
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("expected file to be deleted")
@@ -130,5 +132,7 @@ func TestDeleteToken_Missing(t *testing.T) {
 	path := filepath.Join(dir, "nonexistent.json")
 
 	// Should not panic or error
-	auth.DeleteToken(path)
+	if err := auth.DeleteToken(path); err != nil {
+		t.Fatal(err)
+	}
 }

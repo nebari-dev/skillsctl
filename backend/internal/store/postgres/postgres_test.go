@@ -123,7 +123,6 @@ func TestConformance(t *testing.T) {
 	}
 }
 
-// A publish that waited for another one must not record the time it started.
 func TestCountInstallWhileLocked(t *testing.T) {
 	ctx := context.Background()
 	schema := newSchema(t)
@@ -144,6 +143,7 @@ func TestCountInstallWhileLocked(t *testing.T) {
 	})
 }
 
+// A publish that waited for another one must not record the time it started.
 func TestUpdatedAtAfterWaiting(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

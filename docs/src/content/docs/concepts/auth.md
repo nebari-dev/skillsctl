@@ -48,7 +48,7 @@ The device flow works without a redirect URI, making it suitable for CLI tools w
 
 ## Token storage
 
-Tokens are stored at `~/.config/skillsctl/credentials.json`. The file is written with `0600` permissions (readable only by the owner) inside a `0700` parent directory. The file contains the ID token, its expiry, and - when the OIDC provider returns one - the refresh token plus the token endpoint and client ID needed to use it.
+Tokens are stored at `~/.config/skillsctl/credentials.json`. The file is written with `0600` permissions (readable only by the owner) inside a `0700` parent directory. The file contains the ID token, its expiry, and - when the OIDC provider returns one - the refresh token plus the token endpoint, revocation endpoint and client ID needed to use and revoke it.
 
 The file also records the registry you logged in to, and the CLI sends the token only to that registry:
 

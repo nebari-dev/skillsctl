@@ -3,6 +3,7 @@ package cmd
 import (
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -149,9 +150,17 @@ func runAuthStatus(cmd *cobra.Command, _ []string) error {
 func runAuthLogout(cmd *cobra.Command, _ []string) error {
 	path := resolveCredentialsPath()
 	tok, _ := auth.LoadTokenRaw(path)
-	auth.DeleteToken(path) // first, in case the user interrupts the request
-	if err := auth.Revoke(cmd.Context(), tok); err != nil {
-		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: the refresh token was not revoked: %s. A copy of it keeps working until it expires.\n", oneLine(err.Error()))
+	_, statErr := os.Stat(path)
+	deleteErr := auth.DeleteToken(path) // first, in case the user interrupts the request
+	err := auth.Revoke(cmd.Context(), tok)
+	if tok == nil && statErr == nil {
+		err = errors.New("could not read the saved login")
+	}
+	if err != nil {
+		fmt.Fprintf(cmd.ErrOrStderr(), "Warning: the refresh token may not be revoked: %s. A copy of it could keep working until it expires.\n", oneLine(err.Error()))
+	}
+	if deleteErr != nil {
+		return fmt.Errorf("delete the saved login: %w", deleteErr)
 	}
 	fmt.Fprintln(cmd.OutOrStdout(), "Logged out")
 	return nil
