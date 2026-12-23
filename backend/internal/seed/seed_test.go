@@ -7,6 +7,7 @@ import (
 	"github.com/nebari-dev/skillsctl/backend/internal/seed"
 	"github.com/nebari-dev/skillsctl/backend/internal/store"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
+	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 func TestRun(t *testing.T) {
@@ -77,6 +78,33 @@ func TestRun(t *testing.T) {
 			}
 			if got[0].Outcome != tt.wantOutcome {
 				t.Errorf("Outcome = %q, want %q", got[0].Outcome, tt.wantOutcome)
+			}
+		})
+	}
+}
+
+func TestRun_RecordsDigest(t *testing.T) {
+	tests := []struct {
+		name    string
+		content []byte
+	}{
+		{name: "markdown skill", content: []byte("# guide")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := store.NewMemory(nil)
+			skills := []seed.Skill{{Name: "guide", Description: "guide", Content: tt.content}}
+			if _, err := seed.Run(context.Background(), repo, "1.0.0", skills); err != nil {
+				t.Fatalf("Run(): %v", err)
+			}
+
+			// A pinned install sends the digest, which the store compares.
+			_, ver, err := repo.GetSkillContent(context.Background(), "guide", "1.0.0", skillpkg.Digest(tt.content))
+			if err != nil {
+				t.Fatalf("GetSkillContent with the content digest: %v", err)
+			}
+			if ver.SizeBytes != int64(len(tt.content)) {
+				t.Errorf("SizeBytes = %d, want %d", ver.SizeBytes, len(tt.content))
 			}
 		})
 	}

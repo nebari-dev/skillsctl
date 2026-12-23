@@ -40,7 +40,9 @@ Every version has a SHA-256 digest. You can pin both a version and its digest:
 skillsctl install code-review@1.3.0 --digest sha256:abc123...
 ```
 
-If the digest does not match what the server returns, installation fails. This protects against a compromised server returning altered content for a known version.
+The CLI hashes the content it downloads and compares the result with the pinned digest before writing anything, so installation fails if a compromised server returns altered content for a known version. Record the digest from a source other than the server you are guarding against, such as the publisher's `skillsctl publish` output.
+
+Without `--digest`, the CLI compares the content with the digest the server reports. That catches corruption in transit, but not a server that alters both the content and its reported digest.
 
 ### OIDC authentication for publishing
 

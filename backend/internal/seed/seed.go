@@ -10,6 +10,7 @@ import (
 
 	"github.com/nebari-dev/skillsctl/backend/internal/store"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
+	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 // Skill defines a skill to seed on startup.
@@ -65,6 +66,8 @@ func Run(ctx context.Context, repo store.Repository, version string, skills []Sk
 			Version:     version,
 			Changelog:   "Seeded by server",
 			PublishedBy: "system:seed",
+			Digest:      skillpkg.Digest(s.Content),
+			SizeBytes:   int64(len(s.Content)),
 		}
 
 		err := repo.CreateSkillVersion(ctx, skill, ver, s.Content)
