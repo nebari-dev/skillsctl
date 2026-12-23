@@ -50,6 +50,15 @@ The device flow works without a redirect URI, making it suitable for CLI tools w
 
 Tokens are stored at `~/.config/skillsctl/credentials.json`. The file is written with `0600` permissions (readable only by the owner) inside a `0700` parent directory. The file contains the ID token, its expiry, and - when the OIDC provider returns one - the refresh token plus the token endpoint and client ID needed to use it.
 
+The file also records the registry you logged in to, and the CLI sends the token only to that registry:
+
+- If `--api-url` or `api_url` points somewhere else, the CLI warns you and makes the request without a token. The file holds one login at a time, so run `skillsctl auth login` again to switch registries.
+- A registry is identified by its scheme, host and port, not by a path. Do not host a registry next to applications you do not trust on the same host and port.
+- If the registry redirects to another host, the command fails instead of following the redirect.
+- The registry must use `https`. Plain `http` is accepted only for `localhost` and other loopback addresses.
+
+Credentials saved by v0.3.0 or earlier do not record a registry and are not used. Run `skillsctl auth login` once after upgrading.
+
 ## Silent token refresh
 
 When an authenticated command runs and the cached ID token is expired (or within 60 seconds of expiring), the CLI silently exchanges the refresh token for a fresh ID token using the OAuth 2.0 `refresh_token` grant (RFC 6749 §6). The renewed credentials are written back to `credentials.json` before the command proceeds. If the provider rotates the refresh token (Keycloak does by default), the new one is stored; otherwise the existing refresh token is kept.

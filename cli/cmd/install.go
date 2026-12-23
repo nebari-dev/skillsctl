@@ -77,7 +77,7 @@ installs into the current directory.`,
 				dir = viper.GetString("skills_dir")
 			}
 
-			client := getClientCtx(cmd.Context())
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 			content, ver, err := client.GetSkillContent(cmd.Context(), name, version, digest)
 			if err != nil {
 				return mapInstallError(err, name, version)

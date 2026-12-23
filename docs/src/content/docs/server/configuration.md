@@ -65,6 +65,10 @@ The current limits are published at `GET /limits` as JSON:
 
 This endpoint is unauthenticated and is used by the CLI to surface human-readable errors before uploading.
 
+## Request header size
+
+The server accepts about 32 KB of request headers in total and answers larger requests with `431 Request Header Fields Too Large`. The login token is sent in a header. If you see this error, the token is probably very large, for example because it lists hundreds of groups. Configure your OIDC provider to include fewer.
+
 ## GET /status
 
 Reports the release this binary was built from and what the startup seed did:
