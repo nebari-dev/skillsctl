@@ -196,6 +196,9 @@ func mapInstallError(err error, name, version string) error {
 	if errors.Is(err, api.ErrDigestMismatch) {
 		return fmt.Errorf("downloaded content of %s failed verification, it may have been tampered with: %w", name, err)
 	}
+	if u, ok := api.Unpublished(err); ok {
+		return describeUnpublished(name, u)
+	}
 	var connectErr *connect.Error
 	if !errors.As(err, &connectErr) {
 		return err

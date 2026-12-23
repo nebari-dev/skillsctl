@@ -22,9 +22,13 @@ Immutability means installs are reproducible. If you pin a version and record it
 skillsctl install my-skill@1.0.0 --digest sha256:abc123...
 ```
 
+### Unpublishing a version
+
+The owner of a skill can [unpublish](/cli/unpublish/) a version. The registry erases the content and keeps a record: the digest, the changelog, who published it, and who removed it, when and why. The version number can't be used again, so a version you have pinned never changes its content. It either installs as it was, or fails with a message that it was unpublished.
+
 ### latest_version tracking
 
-The registry tracks a `latest_version` field for each skill. When a new version is published, `latest_version` is updated only if the new version is semver-greater than the current latest. Publishing an old version (e.g., a backport to `1.x` while `2.0.0` is current) does not change `latest_version`.
+The registry tracks a `latest_version` field for each skill. When a new version is published, `latest_version` is updated only if the new version is semver-greater than the current latest. Publishing an old version (e.g., a backport to `1.x` while `2.0.0` is current) does not change `latest_version`. When the latest version is unpublished, the highest version that is left becomes the latest. A skill with no versions left is not listed, but its name still belongs to its owner.
 
 `skillsctl install my-skill` without a version specifier installs `latest_version`.
 
@@ -70,7 +74,7 @@ Using subject instead of email means:
 
 ### What ownership enforces
 
-Once a skill is owned by a subject, only that subject can publish new versions of it. Other users receive an error if they attempt to publish to a skill name they don't own.
+Once a skill is owned by a subject, only that subject can publish or unpublish versions of it. Other users receive an error if they attempt to publish to a skill name they don't own.
 
 Ownership is established on first publish. There is no separate ownership claim step.
 

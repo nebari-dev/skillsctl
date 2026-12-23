@@ -72,10 +72,15 @@ func (s *Service) GetSkill(ctx context.Context, req *connect.Request[skillsctlv1
 		}
 		return nil, internalError(fmt.Sprintf("get skill %q", req.Msg.Name), err)
 	}
-	return connect.NewResponse(&skillsctlv1.GetSkillResponse{
-		Skill:    skill,
-		Versions: versions,
-	}), nil
+	resp := &skillsctlv1.GetSkillResponse{Skill: skill}
+	for _, v := range versions {
+		if v.UnpublishedAt != nil {
+			resp.UnpublishedVersions = append(resp.UnpublishedVersions, v)
+		} else {
+			resp.Versions = append(resp.Versions, v)
+		}
+	}
+	return connect.NewResponse(resp), nil
 }
 
 func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsctlv1.PublishSkillRequest]) (*connect.Response[skillsctlv1.PublishSkillResponse], error) {
@@ -165,13 +170,64 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 	}), nil
 }
 
+func (s *Service) UnpublishSkill(ctx context.Context, req *connect.Request[skillsctlv1.UnpublishSkillRequest]) (*connect.Response[skillsctlv1.UnpublishSkillResponse], error) {
+	claims, ok := auth.ClaimsFromContext(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("authentication required to unpublish"))
+	}
+
+	msg := req.Msg
+	if err := validateUnpublishRequest(msg.Name, msg.Version, msg.Reason); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+
+	by := claims.Email
+	if by == "" {
+		by = claims.Subject
+	}
+	versions, err := s.store.Unpublish(ctx, store.Unpublish{
+		Name:    msg.Name,
+		Version: msg.Version,
+		Actor:   claims.Subject,
+		By:      by,
+		Reason:  msg.Reason,
+	})
+	if err != nil {
+		if gone := (*store.UnpublishedError)(nil); errors.As(err, &gone) {
+			return nil, unpublishedError(gone)
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err)
+		}
+		if errors.Is(err, store.ErrPermissionDenied) {
+			return nil, connect.NewError(connect.CodePermissionDenied, err)
+		}
+		return nil, internalError(fmt.Sprintf("unpublish %q", msg.Name), err)
+	}
+	return connect.NewResponse(&skillsctlv1.UnpublishSkillResponse{Unpublished: versions}), nil
+}
+
+// unpublishedError tells the client what happened to the version. CLIs that do
+// not know the detail say that the version was not found.
+func unpublishedError(gone *store.UnpublishedError) error {
+	err := connect.NewError(connect.CodeNotFound, gone)
+	if detail, detailErr := connect.NewErrorDetail(&skillsctlv1.Unpublished{Version: gone.Version}); detailErr == nil {
+		err.AddDetail(detail)
+	}
+	return err
+}
+
 func (s *Service) GetSkillContent(ctx context.Context, req *connect.Request[skillsctlv1.GetSkillContentRequest]) (*connect.Response[skillsctlv1.GetSkillContentResponse], error) {
 	content, ver, err := s.store.GetSkillContent(ctx, req.Msg.Name, req.Msg.Version, req.Msg.Digest)
 	if err != nil {
+		if gone := (*store.UnpublishedError)(nil); errors.As(err, &gone) {
+			return nil, unpublishedError(gone)
+		}
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
 		if errors.Is(err, store.ErrDigestMismatch) {
+			// The CLI reports this code as tampering, so use it for nothing else.
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return nil, internalError(fmt.Sprintf("get content of %q", req.Msg.Name), err)

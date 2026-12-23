@@ -1,6 +1,10 @@
 package store
 
-import "golang.org/x/mod/semver"
+import (
+	"golang.org/x/mod/semver"
+
+	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
+)
 
 // CompareVersions compares two semantic versions, with or without a leading
 // "v". It returns a negative number if a < b, zero if a == b, and a positive
@@ -13,4 +17,15 @@ func CompareVersions(a, b string) int {
 		b = "v" + b
 	}
 	return semver.Compare(a, b)
+}
+
+// LatestVersion returns the highest version that is not unpublished, or "".
+func LatestVersion(versions []*skillsctlv1.SkillVersion) string {
+	latest := ""
+	for _, v := range versions {
+		if v.UnpublishedAt == nil && (latest == "" || CompareVersions(v.Version, latest) > 0) {
+			latest = v.Version
+		}
+	}
+	return latest
 }

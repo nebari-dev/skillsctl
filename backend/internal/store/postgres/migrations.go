@@ -24,6 +24,7 @@ var migrationFiles embed.FS
 // the liveness probe will kill the pod partway through.
 var migrations = []string{
 	"migrations/001_initial.sql",
+	"migrations/002_unpublish.sql",
 }
 
 // migrate runs pending migrations. Goose cannot substitute table names in SQL

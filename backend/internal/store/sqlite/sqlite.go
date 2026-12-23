@@ -6,7 +6,10 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+	"path/filepath"
 	"strings"
+	"time"
 
 	sqlite "modernc.org/sqlite" // also registers the "sqlite" driver
 
@@ -26,7 +29,83 @@ var dialect = sqlstore.Dialect{
 		return "EXISTS (SELECT 1 FROM json_each(tags) WHERE json_each.value IN (" + placeholders + "))"
 	},
 	IsUniqueViolation: isConstraintViolation,
+	Erase:             erase,
 }
+
+// erase removes content that was set to NULL from the database files. Open sets
+// secure_delete, so SQLite overwrites what it frees. Two copies can be left: one
+// in the write-ahead log, and stray ones from releases up to 0.3.2, which did
+// not set it. The first erase rewrites the whole file because of those. If the
+// rewrite fails, or ctx ends it, the content itself is erased anyway.
+func erase(ctx context.Context, db *sql.DB) error {
+	rewriteCtx := ctx
+	ctx = context.WithoutCancel(ctx)
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close() }()
+
+	// Every request waits for this connection, so do not wait long for others.
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=1000"); err != nil {
+		return err
+	}
+	defer func() { _, _ = conn.ExecContext(ctx, "PRAGMA busy_timeout="+busyTimeout) }()
+
+	var rewritten int // user_version is free for applications to use
+	if err := conn.QueryRowContext(ctx, "PRAGMA user_version").Scan(&rewritten); err != nil {
+		return err
+	}
+	var rewriteErr error
+	if rewritten == 0 {
+		if err := rewrite(rewriteCtx, conn); err != nil {
+			rewriteErr = fmt.Errorf("rewrite the database: %w", err)
+		}
+	}
+
+	var busy, logged, copied int
+	if err := conn.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&busy, &logged, &copied); err != nil {
+		return errors.Join(rewriteErr, err)
+	}
+	if busy != 0 { // SQLite does not report this as an error
+		return errors.Join(rewriteErr, errors.New("another program is using the database"))
+	}
+	return rewriteErr
+}
+
+func rewrite(ctx context.Context, conn *sql.Conn) error {
+	var file string
+	if err := conn.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name = 'main'").Scan(&file); err != nil {
+		return err
+	}
+	// VACUUM needs a temporary file. In the container image, only the directory
+	// of the database is writable.
+	dir := strings.ReplaceAll(filepath.Dir(file), "'", "''")
+	if _, err := conn.ExecContext(ctx, "PRAGMA temp_store_directory='"+dir+"'"); err != nil {
+		return err
+	}
+	if _, err := conn.ExecContext(ctx, "VACUUM"); err != nil {
+		return err
+	}
+	_, err := conn.ExecContext(ctx, "PRAGMA user_version=1")
+	return err
+}
+
+// finishErase erases content that an earlier run could not, because it was
+// stopped or another program was using the database.
+func finishErase(ctx context.Context, db *sql.DB) error {
+	var unpublished bool
+	err := db.QueryRowContext(ctx, "SELECT EXISTS (SELECT 1 FROM skill_versions WHERE unpublished_at IS NOT NULL)").Scan(&unpublished)
+	if err != nil || !unpublished {
+		return err
+	}
+	// The server does not answer health checks yet, so do not take long.
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	return erase(ctx, db)
+}
+
+const busyTimeout = "5000" // milliseconds
 
 // OpenRepository opens the database at path, runs pending migrations and
 // returns a repository that owns the connection.
@@ -38,6 +117,9 @@ func OpenRepository(ctx context.Context, path string) (*Repository, error) {
 	if err := migrations.Run(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrate sqlite %s: %w", path, err)
+	}
+	if err := finishErase(ctx, db); err != nil {
+		log.Printf("old content of unpublished versions remains in the database files for now: %v", err)
 	}
 	return New(db), nil
 }
@@ -54,9 +136,10 @@ func New(db *sql.DB) *Repository {
 func Open(path string) (*sql.DB, error) {
 	dsn := path + "?" + strings.Join([]string{
 		"_pragma=journal_mode=WAL",
-		"_pragma=busy_timeout=5000",
+		"_pragma=busy_timeout=" + busyTimeout,
 		"_pragma=foreign_keys=ON",
 		"_pragma=synchronous=NORMAL",
+		"_pragma=secure_delete=ON", // see erase
 	}, "&")
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {

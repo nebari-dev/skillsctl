@@ -54,6 +54,7 @@ func Run(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("List", func(t *testing.T) { testList(t, seeded) })
 	t.Run("Content", func(t *testing.T) { testContent(t, seeded) })
 	t.Run("Order", func(t *testing.T) { testOrder(t, seeded) })
+	t.Run("Unpublish", func(t *testing.T) { RunUnpublish(t, newDB) })
 	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seededPair) })
 }
 

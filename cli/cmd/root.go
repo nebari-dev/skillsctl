@@ -48,6 +48,7 @@ up automatically by Claude Code at session start.`,
 	addExploreCmd(rootCmd)
 	addConfigCmd(rootCmd)
 	addPublishCmd(rootCmd)
+	addUnpublishCmd(rootCmd)
 	addInstallCmd(rootCmd)
 	addAuthCmd(rootCmd)
 	return rootCmd

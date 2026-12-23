@@ -13,6 +13,10 @@ service RegistryService {
   // Write - requires valid OIDC token
   rpc PublishSkill(PublishSkillRequest) returns (PublishSkillResponse);
 
+  // Erases the content of a version. Only the owner of the skill may do this.
+  // It cannot be undone, and the version number cannot be used again.
+  rpc UnpublishSkill(UnpublishSkillRequest) returns (UnpublishSkillResponse);
+
   // Read - unauthenticated (auth enforced by interceptor when configured)
   rpc GetSkillContent(GetSkillContentRequest) returns (GetSkillContentResponse);
 }
@@ -35,7 +39,8 @@ message GetSkillRequest {
 
 message GetSkillResponse {
   Skill skill = 1;
-  repeated SkillVersion versions = 2;
+  repeated SkillVersion versions = 2; // the versions that can be installed
+  repeated SkillVersion unpublished_versions = 3;
 }
 
 message PublishSkillRequest {
@@ -50,6 +55,21 @@ message PublishSkillRequest {
 message PublishSkillResponse {
   Skill skill = 1;
   SkillVersion version = 2;
+}
+
+message UnpublishSkillRequest {
+  string name = 1;
+  string version = 2;
+  string reason = 3; // optional, and visible to everyone who can read the skill
+}
+
+message UnpublishSkillResponse {
+  repeated SkillVersion unpublished = 1;
+}
+
+// Unpublished is attached to a NotFound error when the version did exist.
+message Unpublished {
+  SkillVersion version = 1; // not set if the skill has no versions left
 }
 
 message GetSkillContentRequest {

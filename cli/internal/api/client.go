@@ -96,14 +96,24 @@ func (c *Client) ListSkills(ctx context.Context, tags []string, source skillsctl
 	return resp.Msg.Skills, nil
 }
 
+// GetSkill returns a skill and the versions that can be installed.
 func (c *Client) GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error) {
+	resp, err := c.GetSkillHistory(ctx, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	return resp.Skill, resp.Versions, nil
+}
+
+// GetSkillHistory also returns the versions that were unpublished.
+func (c *Client) GetSkillHistory(ctx context.Context, name string) (*skillsctlv1.GetSkillResponse, error) {
 	resp, err := c.registry.GetSkill(ctx, connect.NewRequest(&skillsctlv1.GetSkillRequest{
 		Name: name,
 	}))
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return resp.Msg.Skill, resp.Msg.Versions, nil
+	return resp.Msg, nil
 }
 
 // ErrDigestMismatch is returned when downloaded content does not hash to the
@@ -148,4 +158,34 @@ func (c *Client) PublishSkill(ctx context.Context, name, version, description, c
 		return nil, nil, err
 	}
 	return resp.Msg.Skill, resp.Msg.Version, nil
+}
+
+// UnpublishSkill erases the content of a version and returns its record.
+func (c *Client) UnpublishSkill(ctx context.Context, name, version, reason string) ([]*skillsctlv1.SkillVersion, error) {
+	resp, err := c.registry.UnpublishSkill(ctx, connect.NewRequest(&skillsctlv1.UnpublishSkillRequest{
+		Name:    name,
+		Version: version,
+		Reason:  reason,
+	}))
+	if err != nil {
+		return nil, err
+	}
+	return resp.Msg.Unpublished, nil
+}
+
+// Unpublished returns what the registry says about a version that was
+// unpublished, and false if err has another cause.
+func Unpublished(err error) (*skillsctlv1.Unpublished, bool) {
+	var connectErr *connect.Error
+	if !errors.As(err, &connectErr) {
+		return nil, false
+	}
+	for _, detail := range connectErr.Details() {
+		if msg, err := detail.Value(); err == nil {
+			if u, ok := msg.(*skillsctlv1.Unpublished); ok {
+				return u, true
+			}
+		}
+	}
+	return nil, false
 }

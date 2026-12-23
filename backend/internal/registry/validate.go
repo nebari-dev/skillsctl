@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/mod/semver"
 )
@@ -20,6 +21,7 @@ const (
 	maxDescriptionLen = 2000
 	maxTagLen         = 64
 	maxTags           = 20
+	maxReasonLen      = 500
 )
 
 var nameRegexp = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*[a-z0-9]$`)
@@ -88,6 +90,23 @@ func validatePublishRequest(name, version, description string, tags []string, co
 	}
 	if len(content) == 0 {
 		return fmt.Errorf("content is required")
+	}
+	return nil
+}
+
+func validateUnpublishRequest(name, version, reason string) error {
+	if err := validateName(name); err != nil {
+		return err
+	}
+	if err := validateVersion(version); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(reason) > maxReasonLen {
+		return fmt.Errorf("reason exceeds max length of %d", maxReasonLen)
+	}
+	if i := strings.IndexFunc(reason, isControl); i >= 0 {
+		r, _ := utf8.DecodeRuneInString(reason[i:])
+		return fmt.Errorf("reason contains the control character %U", r)
 	}
 	return nil
 }

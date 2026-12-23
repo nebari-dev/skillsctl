@@ -132,3 +132,43 @@ func TestDefaultSkills_Frontmatter(t *testing.T) {
 		})
 	}
 }
+
+// A restart must not bring back a version that an admin removed.
+func TestRun_KeepsVersionsUnpublished(t *testing.T) {
+	ctx := context.Background()
+	repo := store.NewMemory(nil)
+	skills := []seed.Skill{{Name: "guide", Description: "guide", Content: []byte("# guide")}}
+	if _, err := seed.Run(ctx, repo, "1.0.0", skills); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Unpublish(ctx, store.Unpublish{Name: "guide", Version: "1.0.0", Actor: "admin", Admin: true}); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name, version string
+		want          seed.Outcome
+		wantLatest    string
+	}{
+		{name: "restart", version: "1.0.0", want: seed.OutcomeAlreadyPresent},
+		{name: "next release", version: "1.1.0", want: seed.OutcomeSeeded, wantLatest: "1.1.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := seed.Run(ctx, repo, tt.version, skills)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[0].Outcome != tt.want {
+				t.Errorf("outcome = %q, want %q", got[0].Outcome, tt.want)
+			}
+			skill, _, err := repo.GetSkill(ctx, "guide")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if skill.LatestVersion != tt.wantLatest {
+				t.Errorf("latest = %q, want %q", skill.LatestVersion, tt.wantLatest)
+			}
+		})
+	}
+}
