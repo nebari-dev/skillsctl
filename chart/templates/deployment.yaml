@@ -1,6 +1,10 @@
 {{- if gt (int .Values.replicaCount) 1 }}
 {{- fail "replicaCount must be 1: the SQLite database cannot be shared between pods, including on ReadWriteMany storage" }}
 {{- end }}
+{{- $caVolume := or .Values.caBundle.configMapName .Values.caBundle.secretName }}
+{{- if and .Values.caBundle.configMapName .Values.caBundle.secretName }}
+{{- fail "set only one of caBundle.configMapName and caBundle.secretName" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -50,22 +54,18 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       serviceAccountName: {{ include "skillsctl.serviceAccountName" . }}
+      {{- with .Values.podSecurityContext }}
       securityContext:
-        runAsNonRoot: true
-        runAsUser: 65534
-        fsGroup: 65534
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- with .Values.securityContext }}
           securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop:
-                - ALL
-            seccompProfile:
-              type: RuntimeDefault
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.server.port }}
@@ -73,8 +73,14 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "skillsctl.fullname" . }}
-          {{- if .Values.nebariapp.enabled }}
+          {{- if or .Values.nebariapp.enabled $caVolume }}
           env:
+          {{- end }}
+          {{- if $caVolume }}
+            - name: SSL_CERT_FILE
+              value: /etc/skillsctl/ca/ca.crt
+          {{- end }}
+          {{- if .Values.nebariapp.enabled }}
             - name: OIDC_ISSUER_URL
               valueFrom:
                 secretKeyRef:
@@ -111,6 +117,11 @@ spec:
           volumeMounts:
             - name: data
               mountPath: {{ .Values.persistence.mountPath }}
+            {{- if $caVolume }}
+            - name: ca
+              mountPath: /etc/skillsctl/ca
+              readOnly: true
+            {{- end }}
       volumes:
         - name: data
           {{- if .Values.persistence.enabled }}
@@ -119,6 +130,23 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- with .Values.caBundle }}
+        {{- if .configMapName }}
+        - name: ca
+          configMap:
+            name: {{ .configMapName }}
+            items:
+              - key: {{ .key }}
+                path: ca.crt
+        {{- else if .secretName }}
+        - name: ca
+          secret:
+            secretName: {{ .secretName }}
+            items:
+              - key: {{ .key }}
+                path: ca.crt
+        {{- end }}
+        {{- end }}
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}

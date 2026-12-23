@@ -102,6 +102,29 @@ Set `oidc.issuerURL` and `oidc.clientID` to enable authentication. See [Configur
 
 If you are running on a Nebari cluster, use the [NebariApp integration](/server/nebari/) instead of enabling Ingress.
 
+### Security context
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `podSecurityContext` | non-root, `runAsUser` and `fsGroup` `65534` | Pod security context |
+| `securityContext` | read-only root filesystem, no capabilities, `RuntimeDefault` seccomp | Container security context |
+
+Helm merges your values into these defaults, so setting `podSecurityContext: {}` changes nothing. To remove a key, set it to `null`. See [OpenShift](#openshift) for an example.
+
+### Private CA
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `caBundle.configMapName` | `""` | Existing ConfigMap with CA certificates to trust |
+| `caBundle.secretName` | `""` | Existing Secret with CA certificates to trust. Set this or `configMapName`, not both. |
+| `caBundle.key` | `ca.crt` | Key that holds the PEM certificates |
+
+Use this when your OIDC provider's certificate is signed by a private CA. The server trusts these certificates in addition to the public CAs in its image. It reads them at startup, so restart it after changing them:
+
+```bash
+kubectl rollout restart deployment/skillsctl
+```
+
 ### NebariApp
 
 | Value | Default | Description |
@@ -142,6 +165,43 @@ ingress:
 ```bash
 helm install skillsctl nebari/skillsctl -f values-prod.yaml
 ```
+
+## OpenShift
+
+The default `restricted-v2` security context constraint assigns each namespace its own user ID range and rejects pods that ask for an ID outside it. Remove the chart's fixed IDs so that OpenShift assigns them. No custom security context constraint is needed.
+
+```yaml
+# values-openshift.yaml
+podSecurityContext:
+  runAsUser: null
+  fsGroup: null
+
+caBundle:
+  configMapName: skillsctl-ca
+
+oidc:
+  issuerURL: https://keycloak.example.com/realms/myrealm
+  clientID: skillsctl
+
+ingress:
+  enabled: true
+  hosts:
+    - host: skills.apps.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: skillsctl-tls
+      hosts:
+        - skills.apps.example.com
+```
+
+```bash
+oc create configmap skillsctl-ca --from-file=ca.crt=internal-ca.pem
+helm install skillsctl nebari/skillsctl -f values-openshift.yaml
+```
+
+OpenShift creates a Route from the Ingress, using the certificate in `skillsctl-tls`. Leave out `caBundle` if your OIDC provider uses a publicly trusted certificate.
 
 ## High availability
 
