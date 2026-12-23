@@ -16,20 +16,20 @@ cd skillsctl
 Start the server:
 
 ```bash
-go run ./backend/cmd/server
+DEV_MODE=true go run ./backend/cmd/server
 ```
 
 Or build and run the binary:
 
 ```bash
 CGO_ENABLED=0 go build -ldflags="-s -w" -o skillsctl-server ./backend/cmd/server
-./skillsctl-server
+DEV_MODE=true ./skillsctl-server
 ```
 
 Expected startup output:
 
 ```
-2026/03/18 10:00:00 auth disabled (no OIDC_ISSUER_URL)
+2026/03/18 10:00:00 WARNING: running in dev mode with authentication disabled
 2026/03/18 10:00:00 starting server on :8080 (db: skillsctl.db)
 ```
 
@@ -45,7 +45,7 @@ Expected response: `ok`
 
 ## Dev mode
 
-When `OIDC_ISSUER_URL` is not set, the server starts in dev mode:
+The examples on this page set `DEV_MODE=true`, which runs the server without OIDC. Without it, the server exits unless `OIDC_ISSUER_URL` and `OIDC_CLIENT_ID` are set. In dev mode:
 
 - Authentication is disabled - all requests are accepted
 - A default user identity is injected so ownership tracking works
@@ -58,12 +58,13 @@ Dev mode is useful for local development and evaluation. Do not run dev mode in 
 Set environment variables before starting:
 
 ```bash
-PORT=9090 DB_PATH=/var/data/skillsctl.db go run ./backend/cmd/server
+DEV_MODE=true PORT=9090 DB_PATH=/var/data/skillsctl.db go run ./backend/cmd/server
 ```
 
 Or export them:
 
 ```bash
+export DEV_MODE=true
 export PORT=9090
 export DB_PATH=/var/data/skillsctl.db
 go run ./backend/cmd/server
@@ -87,6 +88,7 @@ docker run -d \
   -p 8080:8080 \
   -v skillsctl-data:/data \
   -e DB_PATH=/data/skillsctl.db \
+  -e DEV_MODE=true \
   ghcr.io/nebari-dev/skillsctl-backend:latest
 ```
 
@@ -112,6 +114,7 @@ services:
       - skillsctl-data:/data
     environment:
       DB_PATH: /data/skillsctl.db
+      DEV_MODE: "true"
 
 volumes:
   skillsctl-data:

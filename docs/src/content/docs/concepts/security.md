@@ -48,7 +48,7 @@ Publishing requires an authenticated OIDC token. In production deployments with 
 
 ### Audit trail
 
-The database records who published each version (`published_by`). This is the OIDC subject of the user at publish time. Admins can audit publish history for any skill.
+The database records who published each version (`published_by`). This is the email claim of the user at publish time. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history.
 
 ## Limitations and what is not solved
 
@@ -70,7 +70,7 @@ The CLI does not handle OIDC refresh tokens. Expired tokens require re-authentic
 
 ### Dev mode has no access controls
 
-When the server runs without OIDC configuration (dev mode), all requests are accepted and any user can publish to any skill. Dev mode should never be exposed on a network accessible to untrusted users.
+When the server runs with `DEV_MODE=true` and no OIDC configuration, all requests are accepted and any user can publish to any skill. Dev mode should never be exposed on a network accessible to untrusted users.
 
 ## On the roadmap
 
@@ -100,10 +100,10 @@ The following mitigations are planned but not yet implemented:
 
 **Always configure OIDC in production.** Dev mode is not appropriate for shared deployments. Set `OIDC_ISSUER_URL` before exposing the server to users.
 
-**Set an admin group.** Configure `OIDC_ADMIN_GROUP` so admins can respond to incidents: removing compromised skills, auditing publish history, or taking over abandoned skills.
+**Plan for incident response.** The server has no admin operations yet, and `OIDC_ADMIN_GROUP` grants no extra abilities. Removing a compromised skill or reassigning an abandoned one currently requires editing the database, so decide who has that access.
 
 **Use HTTPS.** Skills contain potentially sensitive instructions. Do not serve the registry over plain HTTP in production.
 
-**Monitor publish activity.** The `published_by` field in `skill_versions` lets you audit who published what and when. Unusual publishing activity (unfamiliar subjects, high publish volume) may indicate a compromised account.
+**Monitor publish activity.** The `published_by` field in `skill_versions` lets you audit who published what and when. Unusual publishing activity (unfamiliar publishers, high publish volume) may indicate a compromised account.
 
 **Communicate trust expectations to your users.** If you run an internal registry, make clear to your users which publishers are trusted, whether you review skills before they are installable, and what to do if they encounter a suspicious skill.

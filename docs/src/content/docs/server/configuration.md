@@ -73,9 +73,9 @@ Use this endpoint after a deploy to confirm the release actually republished its
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `OIDC_ISSUER_URL` | No | OIDC issuer URL. If unset, the server runs in dev mode with auth disabled. |
+| `OIDC_ISSUER_URL` | No | OIDC issuer URL. If unset, `DEV_MODE=true` is required and auth is disabled. |
 | `OIDC_CLIENT_ID` | No | OIDC client ID. Returned to the CLI via `/auth/config` so the CLI can self-configure. |
-| `OIDC_ADMIN_GROUP` | No | Group name in the JWT `groups` claim (or `OIDC_GROUPS_CLAIM`) that grants admin access. |
+| `OIDC_ADMIN_GROUP` | No | Admin group name, matched against the JWT `groups` claim (or `OIDC_GROUPS_CLAIM`). Not used by any operation yet. |
 | `OIDC_GROUPS_CLAIM` | No | JWT claim name containing group membership. Default: `groups`. |
 | `OIDC_DEVICE_CLIENT_ID` | No | Public client ID for CLI device flow. Returned to CLI via /auth/config. |
 
@@ -114,9 +114,7 @@ Auth0 uses namespaced custom claims. Set `OIDC_GROUPS_CLAIM` to the full claim n
 
 ### Admin access
 
-The admin group controls who can perform admin operations (currently: approving externally-sourced skills). Set `OIDC_ADMIN_GROUP` to the name of a group in your OIDC provider. Users whose JWT contains that group name in the groups claim are treated as admins.
-
-If `OIDC_ADMIN_GROUP` is not set, admin endpoints are inaccessible to all users.
+The server has no admin operations yet. `OIDC_ADMIN_GROUP` (default: `skillsctl-admins`) and `OIDC_GROUPS_CLAIM` are read at startup, but membership in the group grants nothing beyond what any authenticated user can do.
 
 ### What the CLI needs
 
@@ -126,7 +124,7 @@ The CLI discovers OIDC settings from the server automatically by calling `GET /a
 
 The server configures SQLite with these pragmas on every connection:
 
-- `WAL` journal mode - allows concurrent reads during writes
+- `WAL` journal mode - allows concurrent reads during writes. WAL does not work over network filesystems, so run a single server on storage local to its node
 - `busy_timeout=5000` - retries for up to 5 seconds before returning a busy error
 - `foreign_keys=ON` - enforces referential integrity
 

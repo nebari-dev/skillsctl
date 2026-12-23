@@ -74,13 +74,11 @@ Ownership of skills is keyed on the OIDC subject (`sub` claim), not on email. Su
 
 ## Admin access
 
-Admin operations require membership in the group specified by `OIDC_ADMIN_GROUP` on the server. Group membership is read from the JWT claim named by `OIDC_GROUPS_CLAIM` (default: `groups`). If the claim is present and contains the admin group name, the request is treated as an admin request.
-
-No separate admin token or API key is needed - standard OIDC tokens carry group membership.
+The server accepts an admin group name in `OIDC_ADMIN_GROUP`, matched against the JWT claim named by `OIDC_GROUPS_CLAIM` (default: `groups`). No operation uses it yet: members of the admin group currently have the same abilities as any other authenticated user.
 
 ## Dev mode
 
-When `OIDC_ISSUER_URL` is not set on the server, auth is disabled. All requests succeed and a default identity is injected. The `/auth/config` endpoint returns empty values. The CLI does not prompt for login when talking to a dev-mode server.
+When the server runs with `DEV_MODE=true` and no `OIDC_ISSUER_URL`, auth is disabled. If neither is set, the server refuses to start. In dev mode, all requests succeed and a default identity is injected. The `/auth/config` endpoint returns empty values. The CLI does not prompt for login when talking to a dev-mode server.
 
 ## Next steps
 

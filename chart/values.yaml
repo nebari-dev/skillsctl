@@ -8,11 +8,8 @@ image:
 imagePullSecrets: []
 
 replicaCount: 1
-# HA: For multiple replicas, set persistence.accessMode to ReadWriteMany and
-# use an RWX-capable storage class (NFS, EFS, CephFS). SQLite handles concurrent
-# writes via WAL mode with busy_timeout=5000ms, but multiple pods require a storage
-# backend that supports RWX access. Most cloud providers default to ReadWriteOnce
-# which only allows one node to mount the volume.
+# Must stay 1. SQLite in WAL mode cannot be shared between pods, including on
+# ReadWriteMany storage, so the chart rejects higher values.
 
 serviceAccount:
   create: true
@@ -27,9 +24,8 @@ service:
 persistence:
   enabled: true
   storageClassName: ""  # uses cluster default if empty
-  # ReadWriteOnce forces the Deployment to strategy: Recreate, since an RWO
-  # volume cannot attach to the new pod while the old one still holds it.
-  # Upgrades therefore have a brief gap. Set to ReadWriteMany for HA.
+  # Upgrades stop the old pod before starting the new one, whatever the access
+  # mode, so that two pods never share the database. Expect a brief gap.
   accessMode: ReadWriteOnce
   size: 1Gi
   mountPath: /data

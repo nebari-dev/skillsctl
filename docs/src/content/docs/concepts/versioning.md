@@ -76,13 +76,9 @@ Once a skill is owned by a subject, only that subject can publish new versions o
 
 Ownership is established on first publish. There is no separate ownership claim step.
 
-### Admin override
-
-Admin users (members of the group specified by `OIDC_ADMIN_GROUP`) can publish to any skill regardless of ownership. This allows platform admins to take over unmaintained skills or handle off-boarding.
-
 ### Transferring ownership
 
-Ownership transfer is not currently supported through the CLI. An admin can update the owner field directly in the database if needed.
+Ownership transfer is not currently supported, and there is no admin override: members of `OIDC_ADMIN_GROUP` cannot publish to skills they do not own. To take over an unmaintained skill, an operator with database access can update its owner field directly.
 
 ## Next steps
 
