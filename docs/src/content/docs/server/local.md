@@ -31,10 +31,10 @@ Expected startup output:
 ```
 2026/03/18 10:00:00 WARNING: running in dev mode with authentication disabled
 2026/03/18 10:00:00 seed: seeded skillsctl-usage@0.0.0
-2026/03/18 10:00:00 starting server on :8080 (db: sqlite skillsctl.db)
+2026/03/18 10:00:00 starting server on 127.0.0.1:8080 (db: sqlite skillsctl.db)
 ```
 
-The server listens on `:8080` and creates `skillsctl.db` in the current directory.
+The server listens on `127.0.0.1:8080` and creates `skillsctl.db` in the current directory.
 
 Verify it is running:
 
@@ -51,7 +51,7 @@ The examples on this page set `DEV_MODE=true`, which runs the server without OID
 - Authentication is disabled - all requests are accepted
 - A default user identity is injected so ownership tracking works
 - No credentials are needed to publish or install skills
-- The server only listens on `127.0.0.1`. Set `LISTEN_HOST=0.0.0.0` to let other machines connect. Anyone who can reach the server can then publish skills.
+- The server only listens on `127.0.0.1`, except in the [container image](#running-with-docker). Set `LISTEN_HOST=0.0.0.0` to let other machines connect. Anyone who can reach the server can then publish skills.
 
 Dev mode is useful for local development and evaluation. Do not run dev mode in production.
 

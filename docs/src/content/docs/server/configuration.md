@@ -11,7 +11,7 @@ The SkillsCtl server is configured entirely through environment variables. There
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8080` | TCP port the server listens on |
-| `LISTEN_HOST` | all interfaces, or `127.0.0.1` in dev mode | Address the server listens on. The container image sets it to `0.0.0.0`. |
+| `LISTEN_HOST` | all interfaces, or `127.0.0.1` in dev mode | Address the server listens on. Write IPv6 addresses without brackets. The container image sets it to `0.0.0.0`. |
 | `HEALTH_PORT` | none | Port on `127.0.0.1` that `skillsctl-server healthcheck` uses. It keeps answering when all connections on `PORT` are in use. The Helm chart sets it. |
 | `MAX_CONNECTIONS` | `512` | Number of connections that can be open at once on `PORT`. Others wait. `0` removes the limit. |
 | `DB_PATH` | `./skillsctl.db` | Path to the SQLite database file. Not used when `SKILLSCTL_DB_URL` is set. |

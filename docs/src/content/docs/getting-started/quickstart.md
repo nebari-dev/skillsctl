@@ -29,10 +29,10 @@ You should see output like:
 ```
 2026/03/18 10:00:00 WARNING: running in dev mode with authentication disabled
 2026/03/18 10:00:00 seed: seeded skillsctl-usage@0.0.0
-2026/03/18 10:00:00 starting server on :8080 (db: sqlite skillsctl.db)
+2026/03/18 10:00:00 starting server on 127.0.0.1:8080 (db: sqlite skillsctl.db)
 ```
 
-The server listens on port 8080. Leave this terminal open.
+The server listens on `127.0.0.1:8080`. Leave this terminal open.
 
 ## Verify the server is running
 

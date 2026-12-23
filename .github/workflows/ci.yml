@@ -107,7 +107,11 @@ jobs:
           cache: true
       - run: CGO_ENABLED=0 go build -o skillsctl ./cli
       - run: CGO_ENABLED=0 go build -o skillsctl-server ./backend/cmd/server
-      - run: docker build -f backend/Dockerfile .
+      - run: docker build -t server -f backend/Dockerfile .
+      - name: The image must be reachable in dev mode
+        run: |
+          docker run -d --name server --tmpfs /data:mode=1777 -e DB_PATH=/data/skillsctl.db -e DEV_MODE=true -p 127.0.0.1:18080:8080 server
+          curl -fsS --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:18080/healthz || { docker logs server; exit 1; }
 
   e2e:
     name: E2E Tests
