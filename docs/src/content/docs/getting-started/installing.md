@@ -55,7 +55,7 @@ Skills are saved under `~/.claude/skills/`:
   sql-optimizer/SKILL.md
 ```
 
-Each skill gets its own directory with `SKILL.md` at the root plus any supporting files (scripts, references, assets) the publisher included. Installing a newer version overwrites the existing directory. If a directory already exists when installing a multi-file skill, the command refuses unless you pass `--force`.
+Each skill gets its own directory with `SKILL.md` at the root plus any supporting files (scripts, references, assets) the publisher included. If the directory already exists, for example when updating to a newer version, installing a multi-file skill refuses unless you pass `--force`, which replaces the whole directory including any files you added.
 
 ## Install into a project
 

@@ -19,7 +19,7 @@ If `@VERSION` is omitted, the latest published version is installed.
 | `--digest sha256:HASH` | | Verify the downloaded content matches this digest before writing. |
 | `--skills-dir DIR` | `~/.claude/skills` | Directory to install the skill into. Overrides `skills_dir` from config. |
 | `--project[=PATH]` | *(unset)* | Install to `PATH/.claude/skills` instead of the user-level skills directory. When passed without a value, installs into the current working directory. A path must be attached with `=`, not a space. Mutually exclusive with `--skills-dir`. |
-| `--force` | `false` | Overwrite an existing multi-file skill directory. Without this flag, install refuses if the target directory already exists. |
+| `--force` | `false` | Replace an existing multi-file skill directory, deleting any local files in it. Without this flag, install refuses if the target directory already exists. |
 
 ## Examples
 
@@ -85,11 +85,11 @@ Installed git-conventional@1.2.0 to /path/to/repo/.claude/skills/git-conventiona
 
 Skills published as a directory (containing `SKILL.md` plus subdirectories) are downloaded as a tar.gz and extracted into `<skills-dir>/<name>/`. The directory structure is preserved exactly as it was published.
 
-If the target directory already exists, install refuses with an error. Pass `--force` to overwrite it.
+If the target directory already exists, install refuses with an error. Pass `--force` to replace it. The whole directory is replaced, including any files you added to it, but only after the new version has been downloaded, checked and unpacked. If any of that fails, the existing install is left as it was.
 
 Single-file skills (legacy format) are still installed as a single `SKILL.md` file inside `<skills-dir>/<name>/`.
 
-Installed files are written as `0600` and carry no executable bit, so a bundled script must be run through its interpreter (`bash <skills-dir>/<name>/scripts/run.sh`) rather than directly.
+Files that were executable when published are installed as `0700` and can be run directly. All other files are installed as `0600`. Skills published with CLI 0.2.4 or earlier, or from Windows, carry no executable bits, so run their scripts through an interpreter (`bash <skills-dir>/<name>/scripts/run.sh`).
 
 ## How it works
 

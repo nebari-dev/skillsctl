@@ -53,17 +53,15 @@ my-skill/
 
 No specific layout beyond the root `SKILL.md` is enforced. Use whatever structure makes sense for your skill.
 
-### Bundled scripts are not executable
+### Bundled scripts
 
-Packaging normalizes file modes so that publishing the same directory twice always produces the same digest, and install writes every file as `0600`. A script that ships inside a skill therefore has no executable bit once installed.
+Packaging keeps one permission: whether you can execute the file. Mark scripts executable before publishing (`chmod +x scripts/run.sh`), and instructions can run them directly after install.
 
-Write your instructions to call the interpreter explicitly:
+Windows has no executable bit, and CLI versions up to 0.2.4 did not keep it. If you publish from either, tell the reader to call the interpreter explicitly, which works everywhere:
 
 ```bash
 bash <skill-dir>/scripts/run.sh
 ```
-
-A skill that tells the reader to run `./scripts/run.sh` will fail with `Permission denied`.
 
 ## What makes a skill effective
 

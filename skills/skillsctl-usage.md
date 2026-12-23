@@ -138,7 +138,7 @@ skillsctl install <name> --project=/path/to/repo
 
 `--project` takes an optional value, so a path must be attached with `=`. The space-separated form (`--project /path/to/repo`) fails with `accepts 1 arg(s), received 2`, because the path is parsed as a second positional argument instead of the flag's value.
 
-Overwrite an existing installation:
+Replace an existing installation. This deletes the whole skill directory, so check it for local files the user wants to keep first:
 
 ```bash
 skillsctl install <name> --force
@@ -146,7 +146,7 @@ skillsctl install <name> --force
 
 Skills are installed as a directory under the skills directory (default `~/.claude/skills/<name>/`), with `SKILL.md` at the root alongside any supporting files (scripts, references, assets). Legacy single-file skills still install as just `SKILL.md`. After installing, the skill is immediately available in Claude Code sessions.
 
-Installed files are not executable. Packaging normalizes file modes and install writes files as `0600`, so a bundled script must be invoked through its interpreter (`bash <skill-dir>/script.sh`) rather than directly.
+Scripts that were executable when published stay executable. Skills published with skillsctl 0.2.4 or earlier, or from Windows, carry no executable bits: if running a script fails with `Permission denied`, invoke it through its interpreter (`bash <skill-dir>/script.sh`).
 
 ## Publishing skills
 
@@ -225,8 +225,8 @@ For skills that are already in the registry, compare versions and ask if the use
 # Check what's available
 skillsctl explore show <name>
 
-# Install the new version (overwrites the old one)
-skillsctl install <name>@<new-version>
+# Install the new version (--force replaces the installed directory)
+skillsctl install <name>@<new-version> --force
 ```
 
 ### "A command says I'm not authenticated"
