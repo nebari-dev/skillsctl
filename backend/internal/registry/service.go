@@ -136,10 +136,12 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 
 	ver := &skillsctlv1.SkillVersion{
 		Version:     msg.Version,
-		PublishedBy: claims.Email,
+		PublishedBy: claims.DisplayName(),
 		Changelog:   msg.Changelog,
 		Digest:      digest,
 		SizeBytes:   int64(len(msg.Content)),
+
+		PublishedBySubject: claims.Subject,
 	}
 
 	if err := s.store.CreateSkillVersion(ctx, skill, ver, msg.Content); err != nil {
@@ -189,16 +191,12 @@ func (s *Service) UnpublishSkill(ctx context.Context, req *connect.Request[skill
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 
-	by := claims.Email
-	if by == "" {
-		by = claims.Subject
-	}
 	versions, err := s.store.Unpublish(ctx, store.Unpublish{
 		Name:    msg.Name,
 		Version: msg.Version,
 		Actor:   claims.Subject,
 		Admin:   auth.IsAdmin(s.adminGroup, claims),
-		By:      by,
+		By:      claims.DisplayName(),
 		Reason:  msg.Reason,
 	})
 	if err != nil {

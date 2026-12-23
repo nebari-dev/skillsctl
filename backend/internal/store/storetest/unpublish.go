@@ -163,11 +163,11 @@ func testUnpublishRecord(t *testing.T, newDB func(t *testing.T) [2]store.Reposit
 	time.Sleep(5 * time.Millisecond) // SQLite stores milliseconds
 	check := func(t *testing.T, v *skillsctlv1.SkillVersion) {
 		t.Helper()
-		if v.GetVersion() != "1.1.0" || v.Digest != "sha256:demo1.1.0" || v.Changelog != "changes in 1.1.0" || v.PublishedBy != "ann@example.com" {
+		if v.GetVersion() != "1.1.0" || v.Digest != "sha256:demo1.1.0" || v.Changelog != "changes in 1.1.0" || v.PublishedBy != "ann@example.com" || v.PublishedBySubject != "ann" {
 			t.Errorf("the record of the version changed: %v", v)
 		}
-		if v.GetUnpublishedBy() != "boss@example.com" || v.GetUnpublishReason() != "contained a key" {
-			t.Errorf("by = %q, reason = %q", v.GetUnpublishedBy(), v.GetUnpublishReason())
+		if v.GetUnpublishedBy() != "boss@example.com" || v.GetUnpublishedBySubject() != "boss" || v.GetUnpublishReason() != "contained a key" {
+			t.Errorf("by = %q (%q), reason = %q", v.GetUnpublishedBy(), v.GetUnpublishedBySubject(), v.GetUnpublishReason())
 		}
 		if age := time.Since(v.GetUnpublishedAt().AsTime()); age < -time.Minute || age > time.Minute {
 			t.Errorf("unpublished_at = %v, want about now", v.GetUnpublishedAt().AsTime())

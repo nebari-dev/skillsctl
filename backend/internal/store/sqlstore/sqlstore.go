@@ -283,8 +283,8 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 
 	// Insert version - PRIMARY KEY constraint enforces immutability.
 	_, err = tx.ExecContext(ctx,
-		r.sql(`INSERT INTO {versions} (skill_name, version, published_by, changelog, digest, size_bytes, content) VALUES (?, ?, ?, ?, ?, ?, ?)`),
-		skill.Name, version.Version, version.PublishedBy, version.Changelog, version.Digest, version.SizeBytes, content,
+		r.sql(`INSERT INTO {versions} (skill_name, version, published_by, published_by_subject, changelog, digest, size_bytes, content) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
+		skill.Name, version.Version, version.PublishedBy, version.PublishedBySubject, version.Changelog, version.Digest, version.SizeBytes, content,
 	)
 	if err != nil {
 		if r.dialect.IsUniqueViolation(err) {
@@ -457,8 +457,8 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 
 	for version := range targets {
 		_, err = tx.ExecContext(ctx,
-			r.sql(`UPDATE {versions} SET content = NULL, unpublished_at = {now}, unpublished_by = ?, unpublish_reason = ? WHERE skill_name = ? AND version = ?`),
-			u.By, u.Reason, u.Name, version,
+			r.sql(`UPDATE {versions} SET content = NULL, unpublished_at = {now}, unpublished_by = ?, unpublished_by_subject = ?, unpublish_reason = ? WHERE skill_name = ? AND version = ?`),
+			u.By, u.Actor, u.Reason, u.Name, version,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("unpublish version: %w", err)
@@ -541,7 +541,7 @@ func scanSkillFields(sc scanner) (*skillsctlv1.Skill, error) {
 }
 
 // versionColumns are the columns that scanVersion reads.
-const versionColumns = `version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft, unpublished_at, unpublished_by, unpublish_reason`
+const versionColumns = `version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft, unpublished_at, unpublished_by, unpublish_reason, published_by_subject, unpublished_by_subject`
 
 // scanVersion reads versionColumns, and any columns after them into more.
 func scanVersion(sc scanner, more ...any) (*skillsctlv1.SkillVersion, error) {
@@ -552,8 +552,9 @@ func scanVersion(sc scanner, more ...any) (*skillsctlv1.SkillVersion, error) {
 		draft                                           bool
 		unpublishedAt                                   sql.NullString
 		unpublishedBy, reason                           string
+		publisherSubject, unpublisherSubject            string
 	)
-	dest := []any{&version, &changelog, &ociRef, &digest, &sizeBytes, &publishedBy, &publishedAt, &draft, &unpublishedAt, &unpublishedBy, &reason}
+	dest := []any{&version, &changelog, &ociRef, &digest, &sizeBytes, &publishedBy, &publishedAt, &draft, &unpublishedAt, &unpublishedBy, &reason, &publisherSubject, &unpublisherSubject}
 	if err := sc.Scan(append(dest, more...)...); err != nil {
 		return nil, fmt.Errorf("scan version: %w", err)
 	}
@@ -569,6 +570,9 @@ func scanVersion(sc scanner, more ...any) (*skillsctlv1.SkillVersion, error) {
 
 		UnpublishedBy:   unpublishedBy,
 		UnpublishReason: reason,
+
+		PublishedBySubject:   publisherSubject,
+		UnpublishedBySubject: unpublisherSubject,
 	}
 
 	if publishedAt != "" {

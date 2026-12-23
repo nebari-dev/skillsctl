@@ -125,7 +125,7 @@ func TestUnpublishSkill(t *testing.T) {
 				if got := versionList(resp.Msg.Unpublished); got != wantVersions {
 					t.Fatalf("unpublished %q, want %q", got, wantVersions)
 				}
-				if v := resp.Msg.Unpublished[0]; v.UnpublishedBy != tt.wantBy || v.UnpublishReason != tt.reason || v.UnpublishedAt == nil {
+				if v := resp.Msg.Unpublished[0]; v.UnpublishedBy != tt.wantBy || v.UnpublishedBySubject != "ann-id" || v.UnpublishReason != tt.reason || v.UnpublishedAt == nil {
 					t.Errorf("record = %v", v)
 				}
 			}

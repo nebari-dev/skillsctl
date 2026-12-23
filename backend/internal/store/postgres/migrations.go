@@ -25,6 +25,7 @@ var migrationFiles embed.FS
 var migrations = []string{
 	"migrations/001_initial.sql",
 	"migrations/002_unpublish.sql",
+	"migrations/003_subjects.sql",
 }
 
 // migrate runs pending migrations. Goose cannot substitute table names in SQL

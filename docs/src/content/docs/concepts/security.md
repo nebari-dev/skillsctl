@@ -50,7 +50,14 @@ Publishing requires an authenticated OIDC token. In production deployments with 
 
 ### Audit trail
 
-The database records who published each version (`published_by`). This is the email claim of the user at publish time, and it is empty when the token has no `email` claim, so make sure your OIDC client includes the `email` scope. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history. Unpublished versions stay in that history, with who removed them, when and why.
+The database records who published each version:
+
+- `published_by_subject` is the OIDC subject. Use this one to identify a person. It is empty for versions published before the server recorded it.
+- `published_by` is the user's email at publish time, for reading. The server uses the email only if the token says that the provider verified it (`email_verified` is true), because an unverified email can be someone else's. Otherwise this is the subject too.
+
+To get emails here, include the `email` scope in your OIDC client and make sure that your users' emails are verified. In Keycloak, that is the **Email verified** switch of the user. Versions published before the server checked this can show an unverified email, or none.
+
+The `GetSkill` API returns both with each version, so any authenticated user can audit a skill's publish history. Unpublished versions stay in that history, with who removed them (`unpublished_by` and `unpublished_by_subject`), when and why.
 
 ## Limitations and what is not solved
 
@@ -102,6 +109,6 @@ The following mitigations are planned but not yet implemented:
 
 **Use HTTPS.** Skills contain potentially sensitive instructions. Do not serve the registry over plain HTTP in production.
 
-**Monitor publish activity.** The `published_by` field in `skill_versions` lets you audit who published what and when. Unusual publishing activity (unfamiliar publishers, high publish volume) may indicate a compromised account.
+**Monitor publish activity.** The `published_by_subject` and `published_by` fields in `skill_versions` let you audit who published what and when. Unusual publishing activity (unfamiliar publishers, high publish volume) may indicate a compromised account.
 
 **Communicate trust expectations to your users.** If you run an internal registry, make clear to your users which publishers are trusted, whether you review skills before they are installable, and what to do if they encounter a suspicious skill.

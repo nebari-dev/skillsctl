@@ -84,8 +84,10 @@ func (v *Validator) Validate(ctx context.Context, rawToken string) (*Claims, err
 		Subject: idToken.Subject,
 	}
 
-	if email, ok := raw["email"].(string); ok {
-		claims.Email = email
+	// Without email_verified, the user may have entered someone else's address.
+	// Some providers send the claim as a string.
+	if verified := raw["email_verified"]; verified == true || verified == "true" {
+		claims.Email, _ = raw["email"].(string)
 	}
 
 	if groups, ok := raw[v.cfg.GroupsClaim]; ok {
