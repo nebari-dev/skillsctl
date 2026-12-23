@@ -218,10 +218,10 @@ func TestUnpublishEveryVersion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if r := stub.Unpublished; r.GetName() != tt.skill || r.GetVersion() != "" {
+			if r := stub.Unpublished; r.GetName() != tt.skill || r.GetVersion() != "" || !r.GetAllVersions() {
 				t.Errorf("request = %v", r)
 			}
-			if stdout != "Unpublished data-pipeline.\n" {
+			if stdout != "Unpublished data-pipeline: 1.3.0, 1.2.0.\n" {
 				t.Errorf("stdout = %q", stdout)
 			}
 		})

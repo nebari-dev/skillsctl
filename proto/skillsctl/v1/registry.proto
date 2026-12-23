@@ -60,8 +60,11 @@ message PublishSkillResponse {
 
 message UnpublishSkillRequest {
   string name = 1;
-  string version = 2; // empty: every version
+  string version = 2;
   string reason = 3; // optional, and visible to everyone who can read the skill
+  // Unpublishes every version that is left. Either this or version must be set,
+  // so that a request without a version by mistake erases nothing.
+  bool all_versions = 4;
 }
 
 message UnpublishSkillResponse {

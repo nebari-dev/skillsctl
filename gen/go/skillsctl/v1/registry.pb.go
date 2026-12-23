@@ -382,10 +382,13 @@ func (x *PublishSkillResponse) GetVersion() *SkillVersion {
 }
 
 type UnpublishSkillRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"` // empty: every version
-	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`   // optional, and visible to everyone who can read the skill
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Reason  string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // optional, and visible to everyone who can read the skill
+	// Unpublishes every version that is left. Either this or version must be set,
+	// so that a request without a version by mistake erases nothing.
+	AllVersions   bool `protobuf:"varint,4,opt,name=all_versions,json=allVersions,proto3" json:"all_versions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -439,6 +442,13 @@ func (x *UnpublishSkillRequest) GetReason() string {
 		return x.Reason
 	}
 	return ""
+}
+
+func (x *UnpublishSkillRequest) GetAllVersions() bool {
+	if x != nil {
+		return x.AllVersions
+	}
+	return false
 }
 
 type UnpublishSkillResponse struct {
@@ -671,11 +681,12 @@ const file_skillsctl_v1_registry_proto_rawDesc = "" +
 	"\acontent\x18\x06 \x01(\fR\acontent\"w\n" +
 	"\x14PublishSkillResponse\x12)\n" +
 	"\x05skill\x18\x01 \x01(\v2\x13.skillsctl.v1.SkillR\x05skill\x124\n" +
-	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"]\n" +
+	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"\x80\x01\n" +
 	"\x15UnpublishSkillRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
-	"\x06reason\x18\x03 \x01(\tR\x06reason\"V\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12!\n" +
+	"\fall_versions\x18\x04 \x01(\bR\vallVersions\"V\n" +
 	"\x16UnpublishSkillResponse\x12<\n" +
 	"\vunpublished\x18\x01 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\vunpublished\"C\n" +
 	"\vUnpublished\x124\n" +

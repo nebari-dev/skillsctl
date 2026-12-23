@@ -160,12 +160,14 @@ func (c *Client) PublishSkill(ctx context.Context, name, version, description, c
 	return resp.Msg.Skill, resp.Msg.Version, nil
 }
 
-// UnpublishSkill erases the content of a version and returns its record.
+// UnpublishSkill erases the content of a version, or of every version if version
+// is empty, and returns the records.
 func (c *Client) UnpublishSkill(ctx context.Context, name, version, reason string) ([]*skillsctlv1.SkillVersion, error) {
 	resp, err := c.registry.UnpublishSkill(ctx, connect.NewRequest(&skillsctlv1.UnpublishSkillRequest{
-		Name:    name,
-		Version: version,
-		Reason:  reason,
+		Name:        name,
+		Version:     version,
+		Reason:      reason,
+		AllVersions: version == "",
 	}))
 	if err != nil {
 		return nil, err

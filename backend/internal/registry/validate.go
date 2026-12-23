@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -94,11 +95,16 @@ func validatePublishRequest(name, version, description string, tags []string, co
 	return nil
 }
 
-func validateUnpublishRequest(name, version, reason string) error {
+func validateUnpublishRequest(name, version string, all bool, reason string) error {
 	if err := validateName(name); err != nil {
 		return err
 	}
-	if version != "" { // empty: every version
+	switch {
+	case all && version != "":
+		return errors.New("set either version or all_versions, not both")
+	case !all && version == "":
+		return errors.New("version is required, or all_versions to unpublish every version")
+	case !all:
 		if err := validateVersion(version); err != nil {
 			return err
 		}
