@@ -63,9 +63,7 @@ Pass values with `--set` or a `values.yaml` file (`helm install skillsctl nebari
 
 | Value | Default | Description |
 |-------|---------|-------------|
-| `replicaCount` | `1` | Number of server replicas. The chart rejects values above `1`. |
-
-See [High availability](#high-availability) for why.
+| `replicaCount` | `1` | Number of server replicas. Values above `1` need an [external database](#external-database). |
 
 ### Persistence
 
@@ -81,6 +79,17 @@ The PVC is annotated with `helm.sh/resource-policy: keep`, so it survives `helm 
 ```bash
 kubectl delete pvc skillsctl-data
 ```
+
+### External database
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `externalDatabase.existingSecret` | `""` | Existing Secret with a PostgreSQL connection string. Setting it switches the server from SQLite to PostgreSQL. |
+| `externalDatabase.urlKey` | `url` | Key in the Secret that holds the connection string |
+| `externalDatabase.schema` | `""` (usually `public`) | Schema that holds all tables |
+| `externalDatabase.tablePrefix` | `""` | Prefix for table and index names, such as `skillsctl_` |
+
+The chart does not create a PVC when it uses an external database. See [High availability](#high-availability) for an example, and the [PostgreSQL settings](/server/configuration/#postgresql) for schema, prefix and permission details.
 
 ### OIDC
 
@@ -121,7 +130,7 @@ Helm merges your values into these defaults, so setting `podSecurityContext: {}`
 | `caBundle.secretName` | `""` | Existing Secret with CA certificates to trust. Set this or `configMapName`, not both. |
 | `caBundle.key` | `ca.crt` | Key that holds the PEM certificates |
 
-Use this when your OIDC provider's certificate is signed by a private CA. The server trusts these certificates in addition to the public CAs in its image. It reads them at startup, so restart it after changing them:
+Use this when the certificate of your OIDC provider or database is signed by a private CA. The server trusts these certificates in addition to the public CAs in its image. It reads them at startup, so restart it after changing them:
 
 ```bash
 kubectl rollout restart deployment/skillsctl
@@ -209,7 +218,27 @@ OpenShift creates a Route from the Ingress, using the certificate in `skillsctl-
 
 ## High availability
 
-The server runs as a single replica. Its SQLite database uses WAL mode, which depends on shared memory between processes on one host and [does not work over a network filesystem](https://sqlite.org/wal.html#overview). Several pods sharing a `ReadWriteMany` volume risk lock errors and database corruption, for reads as well as writes, so the chart rejects `replicaCount` above 1.
+To run several replicas, use an external PostgreSQL database. Put the connection string in a Secret:
+
+```bash
+kubectl create secret generic skillsctl-db \
+  --from-literal=url='postgres://skillsctl:password@postgres.example.com:5432/skillsctl?sslmode=verify-full'
+```
+
+```yaml
+replicaCount: 2
+
+externalDatabase:
+  existingSecret: skillsctl-db
+```
+
+If a private CA signed the database certificate, add that CA to [`caBundle`](#private-ca). Upgrades roll the replicas one at a time. After changing the Secret, restart the server with `kubectl rollout restart deployment/skillsctl`.
+
+Switching an existing release to PostgreSQL starts with an empty registry. Skills are not copied, and the old PVC is kept.
+
+### Single replica with SQLite
+
+Without an external database, the server runs as a single replica. Its SQLite database uses WAL mode, which depends on shared memory between processes on one host and [does not work over a network filesystem](https://sqlite.org/wal.html#overview). Several pods sharing a `ReadWriteMany` volume risk lock errors and database corruption, for reads as well as writes, so the chart rejects `replicaCount` above 1.
 
 Upgrades replace the pod without starting a second one alongside it, so expect a short interruption. The new pod can still start while the old one is shutting down. If your storage driver supports it, set `persistence.accessMode: ReadWriteOncePod` on a new install to rule that overlap out.
 

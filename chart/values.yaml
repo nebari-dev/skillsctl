@@ -3,7 +3,7 @@
 # Do not set this. It lets the chart notice that values are missing because
 # "helm upgrade --reuse-values" left out the ones added since the installed
 # version. Increase it here and in deployment.yaml when adding values.
-valuesRevision: 1
+valuesRevision: 2
 
 image:
   repository: ghcr.io/nebari-dev/skillsctl-backend
@@ -13,8 +13,9 @@ image:
 imagePullSecrets: []
 
 replicaCount: 1
-# Must stay 1. SQLite in WAL mode cannot be shared between pods, including on
-# ReadWriteMany storage, so the chart rejects higher values.
+# More than one replica needs externalDatabase. SQLite in WAL mode cannot be
+# shared between pods, including on ReadWriteMany storage, so the chart rejects
+# higher values without it.
 
 serviceAccount:
   create: true
@@ -37,6 +38,13 @@ persistence:
   size: 1Gi
   mountPath: /data
 
+# Use PostgreSQL instead of SQLite. The persistence values are then not used.
+externalDatabase:
+  existingSecret: ""  # existing Secret holding the connection string; enables PostgreSQL
+  urlKey: url  # key in that Secret, with a value like postgres://user:password@host:5432/dbname?sslmode=verify-full
+  schema: ""  # defaults to the connection's current schema, usually public
+  tablePrefix: ""  # such as skillsctl_, to share a schema with other applications
+
 # OIDC configuration - set these to enable authentication.
 # issuerURL and clientID are not secrets (returned by public /auth/config endpoint).
 # adminGroup and groupsClaim are server-side authorization config.
@@ -53,8 +61,8 @@ server:
   dbPath: /data/skillsctl.db  # must be under persistence.mountPath
   devMode: false  # set to true to run without OIDC (disables authentication)
 
-# Extra CA certificates to trust, for an OIDC provider whose certificate is
-# signed by a private CA. Name an existing ConfigMap or Secret, not both. The
+# Extra CA certificates to trust, for an OIDC provider or database whose
+# certificate is signed by a private CA. Name an existing ConfigMap or Secret, not both. The
 # public CAs in the image stay trusted.
 caBundle:
   configMapName: ""

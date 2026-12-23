@@ -15,7 +15,7 @@ The SkillsCtl server is the registry backend. It stores skills, enforces ownersh
 
 ## How it works
 
-The server is a single Go binary. It uses SQLite for persistence (WAL mode, pure Go driver - no native dependencies). Skills and their content are stored in the database. The server exposes:
+The server is a single Go binary. It stores data in SQLite by default (WAL mode, pure Go driver - no native dependencies), or in PostgreSQL if you want several replicas. Skills and their content are stored in the database. The server exposes:
 
 - `GET /healthz` - health check, no auth required
 - `GET /auth/config` - returns OIDC settings so the CLI can self-configure, no auth required

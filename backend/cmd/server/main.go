@@ -26,7 +26,12 @@ var buildVersion = "dev"
 func main() {
 	port := envOr("PORT", "8080")
 
-	dbCfg := database.Config{SQLitePath: envOr("DB_PATH", "skillsctl.db")}
+	dbCfg := database.Config{
+		SQLitePath:  envOr("DB_PATH", "skillsctl.db"),
+		URL:         os.Getenv("SKILLSCTL_DB_URL"),
+		Schema:      os.Getenv("SKILLSCTL_DB_SCHEMA"),
+		TablePrefix: os.Getenv("SKILLSCTL_DB_TABLE_PREFIX"),
+	}
 	repo, err := database.Open(context.Background(), dbCfg)
 	if err != nil {
 		log.Fatalf("open database: %v", err)

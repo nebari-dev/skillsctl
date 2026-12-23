@@ -1,9 +1,13 @@
-{{- if gt (int .Values.replicaCount) 1 }}
-{{- fail "replicaCount must be 1: the SQLite database cannot be shared between pods, including on ReadWriteMany storage" }}
-{{- end }}
-{{- if lt (int .Values.valuesRevision) 1 }}
+{{- if lt (int .Values.valuesRevision) 2 }}
 {{- /* Rendering without the newer values could drop the security contexts. */}}
 {{- fail "values from this chart version are missing, probably because of --reuse-values: use --reset-then-reuse-values (Helm 3.14 or later), or drop --reuse-values and pass your values with -f" }}
+{{- end }}
+{{- $externalDB := .Values.externalDatabase.existingSecret }}
+{{- if and (gt (int .Values.replicaCount) 1) (not $externalDB) }}
+{{- fail "replicaCount must be 1 without an external database: SQLite cannot be shared between pods, including on ReadWriteMany storage" }}
+{{- end }}
+{{- if and (or .Values.externalDatabase.schema .Values.externalDatabase.tablePrefix) (not $externalDB) }}
+{{- fail "externalDatabase.schema and externalDatabase.tablePrefix need externalDatabase.existingSecret" }}
 {{- end }}
 {{- $caVolume := or .Values.caBundle.configMapName .Values.caBundle.secretName }}
 {{- if and .Values.caBundle.configMapName .Values.caBundle.secretName }}
@@ -17,7 +21,7 @@ metadata:
     {{- include "skillsctl.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
-  {{- if .Values.persistence.enabled }}
+  {{- if and .Values.persistence.enabled (not $externalDB) }}
   # Never surge: two pods must not have the database open at once. On a
   # ReadWriteOnce volume a surge deadlocks the rollout, and on ReadWriteMany it
   # lets two pods share a SQLite WAL database, which risks corruption. It would
@@ -77,12 +81,19 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "skillsctl.fullname" . }}
-          {{- if or .Values.nebariapp.enabled $caVolume }}
+          {{- if or .Values.nebariapp.enabled $caVolume $externalDB }}
           env:
           {{- end }}
           {{- if $caVolume }}
             - name: SSL_CERT_FILE
               value: /etc/skillsctl/ca/ca.crt
+          {{- end }}
+          {{- if $externalDB }}
+            - name: SKILLSCTL_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $externalDB | quote }}
+                  key: {{ .Values.externalDatabase.urlKey | quote }}
           {{- end }}
           {{- if .Values.nebariapp.enabled }}
             - name: OIDC_ISSUER_URL
@@ -118,15 +129,22 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if or $caVolume (not $externalDB) }}
           volumeMounts:
+          {{- end }}
+            {{- if not $externalDB }}
             - name: data
               mountPath: {{ .Values.persistence.mountPath }}
+            {{- end }}
             {{- if $caVolume }}
             - name: ca
               mountPath: /etc/skillsctl/ca
               readOnly: true
             {{- end }}
+      {{- if or $caVolume (not $externalDB) }}
       volumes:
+      {{- end }}
+        {{- if not $externalDB }}
         - name: data
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
@@ -134,6 +152,7 @@ spec:
           {{- else }}
           emptyDir: {}
           {{- end }}
+        {{- end }}
         {{- with .Values.caBundle }}
         {{- if .configMapName }}
         - name: ca
