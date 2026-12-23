@@ -99,14 +99,14 @@ func addExploreCmd(root *cobra.Command) {
 
 func printSkillTable(w io.Writer, skills []*skillsctlv1.Skill) {
 	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(tw, "SOURCE\tNAME\tOWNER\tTAGS\tINSTALLS\tVERSION")
+	fmt.Fprintln(tw, "SOURCE\tNAME\tOWNER\tTAGS\tVERSION")
 	for _, s := range skills {
 		src := "internal"
 		if s.Source == skillsctlv1.SkillSource_SKILL_SOURCE_FEDERATED {
 			src = "external"
 		}
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%d\t%s\n",
-			src, s.Name, s.Owner, strings.Join(s.Tags, ","), s.InstallCount, s.LatestVersion)
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
+			src, s.Name, s.Owner, strings.Join(s.Tags, ","), s.LatestVersion)
 	}
 	_ = tw.Flush()
 }
@@ -117,7 +117,6 @@ func printSkillDetail(w io.Writer, skill *skillsctlv1.Skill, versions []*skillsc
 	fmt.Fprintf(w, "Owner:       %s\n", skill.Owner)
 	fmt.Fprintf(w, "Tags:        %s\n", strings.Join(skill.Tags, ", "))
 	fmt.Fprintf(w, "Version:     %s\n", skill.LatestVersion)
-	fmt.Fprintf(w, "Installs:    %d\n", skill.InstallCount)
 
 	src := "internal"
 	if skill.Source == skillsctlv1.SkillSource_SKILL_SOURCE_FEDERATED {
@@ -127,8 +126,14 @@ func printSkillDetail(w io.Writer, skill *skillsctlv1.Skill, versions []*skillsc
 
 	if len(versions) > 0 {
 		fmt.Fprintln(w, "\nVersions:")
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		for _, v := range versions {
-			fmt.Fprintf(w, "  %s\n", v.Version)
+			if v.Digest == "" {
+				fmt.Fprintf(tw, "  %s\n", v.Version)
+				continue
+			}
+			fmt.Fprintf(tw, "  %s\t%s\n", v.Version, v.Digest)
 		}
+		_ = tw.Flush()
 	}
 }

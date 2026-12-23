@@ -54,10 +54,10 @@ Claude: I'll check the registry for code review skills.
 
   $ skillsctl explore --tag review
 
-  SOURCE    NAME         OWNER           TAGS              INSTALLS  VERSION
-  internal  code-review  alice@corp.dev  review,quality    142       1.3.0
+  SOURCE    NAME         OWNER           TAGS            VERSION
+  internal  code-review  alice@corp.dev  review,quality  1.3.0
 
-  There's a code-review skill with 142 installs. Want me to install it?
+  There's a code-review skill from alice@corp.dev. Want me to install it?
 
 You: Yes, install it.
 

@@ -7,7 +7,52 @@ import (
 
 	"github.com/nebari-dev/skillsctl/cli/cmd"
 	"github.com/nebari-dev/skillsctl/cli/internal/testutil"
+	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 )
+
+func TestExploreOutput(t *testing.T) {
+	ts := testutil.NewStubServerFrom(t, &testutil.StubRegistryService{
+		Skills: testutil.SeedSkills(),
+		Versions: []*skillsctlv1.SkillVersion{
+			{Version: "1.10.0", Digest: "sha256:aaa"},
+			{Version: "1.9.0", Digest: "sha256:bbb"},
+			{Version: "0.1.0"}, // published before digests were recorded
+		},
+	})
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{name: "list", args: []string{"explore"}, want: []string{
+			"SOURCE    NAME           OWNER     TAGS            VERSION\n",
+			"internal  data-pipeline  data-eng  data,spark      1.3.0\n",
+		}},
+		{name: "show", args: []string{"explore", "show", "data-pipeline"}, want: []string{
+			"  1.10.0  sha256:aaa\n  1.9.0   sha256:bbb\n  0.1.0\n",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var out bytes.Buffer
+			root := cmd.NewRootCmd()
+			root.SetOut(&out)
+			root.SetArgs(append(tt.args, "--api-url", ts.URL))
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(out.String(), want) {
+					t.Errorf("want %q in:\n%s", want, out.String())
+				}
+			}
+			// The server does not count installs, so showing 0 would mislead.
+			if strings.Contains(strings.ToLower(out.String()), "installs") {
+				t.Errorf("output shows an install count:\n%s", out.String())
+			}
+		})
+	}
+}
 
 func TestExploreCommand(t *testing.T) {
 	ts := testutil.NewStubServer(t, testutil.SeedSkills())
