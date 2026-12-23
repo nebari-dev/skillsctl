@@ -11,6 +11,7 @@ The SkillsCtl server is configured entirely through environment variables. There
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8080` | TCP port the server listens on |
+| `LISTEN_HOST` | all interfaces, or `127.0.0.1` in dev mode | Address the server listens on. Write IPv6 addresses without brackets. The container image sets it to `0.0.0.0`. |
 | `HEALTH_PORT` | none | Port on `127.0.0.1` that `skillsctl-server healthcheck` uses. It keeps answering when all connections on `PORT` are in use. The Helm chart sets it. |
 | `MAX_CONNECTIONS` | `512` | Number of connections that can be open at once on `PORT`. Others wait. `0` removes the limit. |
 | `DB_PATH` | `./skillsctl.db` | Path to the SQLite database file. Not used when `SKILLSCTL_DB_URL` is set. |
@@ -123,6 +124,7 @@ When `DEV_MODE` is set to `true`, the server starts without authentication. If `
 
 - All requests are accepted without credentials
 - A default identity is injected for ownership tracking
+- The server only listens on `127.0.0.1`, unless `LISTEN_HOST` is set. The container image sets it to `0.0.0.0`, because nothing could reach the container otherwise.
 - The `/auth/config` endpoint returns empty OIDC settings
 
 Dev mode is intended for local development only. Do not run it in production.

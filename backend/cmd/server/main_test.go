@@ -31,6 +31,27 @@ func TestIsDevMode(t *testing.T) {
 	}
 }
 
+func TestListenHost(t *testing.T) {
+	tests := []struct {
+		name        string
+		host        string
+		authEnabled bool
+		want        string
+	}{
+		{name: "with authentication", authEnabled: true, want: ""},
+		{name: "without authentication", want: "127.0.0.1"},
+		{name: "set without authentication", host: "0.0.0.0", want: "0.0.0.0"},
+		{name: "set with authentication", host: "127.0.0.1", authEnabled: true, want: "127.0.0.1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := listenHost(tt.host, tt.authEnabled); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestResolveSeedVersion(t *testing.T) {
 	tests := []struct {
 		name       string

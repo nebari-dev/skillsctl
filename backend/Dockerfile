@@ -22,6 +22,8 @@ COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=builder /skillsctl-server /skillsctl-server
 
 USER 65534:65534
+# Without this, dev mode only listens inside the container.
+ENV LISTEN_HOST=0.0.0.0
 EXPOSE 8080
 
 ENTRYPOINT ["/skillsctl-server"]
