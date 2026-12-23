@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
 
+	"github.com/nebari-dev/skillsctl/cli/internal/api"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 )
 
@@ -21,17 +22,21 @@ func addUnpublishCmd(root *cobra.Command) {
 	)
 
 	unpublishCmd := &cobra.Command{
-		Use:   "unpublish <name@version>",
-		Short: "Remove a version of your skill from the registry",
-		Long: `Erase the content of a published version. Only the owner of the skill can do
-this, and it can't be undone. The version number can't be used again.
+		Use:   "unpublish <name[@version]>",
+		Short: "Remove a skill, or one version of it, from the registry",
+		Long: `Erase the content of a published version, or of every version if you don't name
+one. Only the owner of the skill and admins of the registry can do this, and it
+can't be undone. The version numbers can't be used again.
 
-The registry keeps a record of the version, with who removed it, when and why.
+The registry keeps a record of each version, with who removed it, when and why.
 Copies that people have installed stay on their machines, and backups of the
 registry's database keep the content. If it contained a secret, replace the
 secret.`,
 		Example: `  # Asks before it removes anything
   skillsctl unpublish my-skill@1.2.0 --reason "contained a key"
+
+  # Every version
+  skillsctl unpublish my-skill
 
   # In a script
   skillsctl unpublish my-skill@1.2.0 --yes`,
@@ -41,18 +46,24 @@ secret.`,
 			if err := validateSkillName(name); err != nil {
 				return err
 			}
-			if version == "" {
-				return fmt.Errorf("name a version, for example %s@1.2.0", name)
+			target := args[0]
+			if version == "" && target != name {
+				// Probably an empty variable in a script.
+				return errors.New("name a version after the @, or leave out the @ to unpublish every version")
 			}
 
-			target := name + "@" + version
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 			if !yes {
+				if version == "" {
+					if err := listVersions(cmd, client, name); err != nil {
+						return err
+					}
+				}
 				if err := confirm(cmd.InOrStdin(), cmd.ErrOrStderr(), fmt.Sprintf("Unpublish %s? This can't be undone.", target)); err != nil {
 					return err
 				}
 			}
 
-			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 			if _, err := client.UnpublishSkill(cmd.Context(), name, version, reason); err != nil {
 				return mapUnpublishError(err, name, version)
 			}
@@ -66,6 +77,23 @@ secret.`,
 	unpublishCmd.Flags().BoolVar(&yes, "yes", false, "Don't ask for confirmation")
 
 	root.AddCommand(unpublishCmd)
+}
+
+// listVersions shows what unpublishing the whole skill removes.
+func listVersions(cmd *cobra.Command, client *api.Client, name string) error {
+	_, left, err := client.GetSkill(cmd.Context(), name)
+	if err != nil {
+		return mapUnpublishError(err, name, "")
+	}
+	if len(left) == 0 {
+		return describeUnpublished(name, &skillsctlv1.Unpublished{})
+	}
+	versions := make([]string, len(left))
+	for i, v := range left {
+		versions[i] = oneLine(v.Version)
+	}
+	fmt.Fprintf(cmd.ErrOrStderr(), "This unpublishes every version of %s: %s\n", name, strings.Join(versions, ", "))
+	return nil
 }
 
 // confirm returns an error unless the user answers yes.
@@ -91,7 +119,7 @@ func confirm(in io.Reader, out io.Writer, question string) error {
 func mapUnpublishError(err error, name, version string) error {
 	switch connect.CodeOf(err) {
 	case connect.CodePermissionDenied:
-		return errors.New("permission denied. You are not the owner of this skill")
+		return errors.New("permission denied. Only the owner of this skill or an admin can unpublish it")
 	case connect.CodeUnimplemented:
 		return errors.New("this registry does not support unpublishing")
 	}

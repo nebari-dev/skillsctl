@@ -97,7 +97,7 @@ The chart does not create a PVC when it uses an external database. See [High ava
 |-------|---------|-------------|
 | `oidc.issuerURL` | `""` | OIDC issuer URL. If empty, set `server.devMode: true` or use the NebariApp integration. |
 | `oidc.clientID` | `""` | OIDC client ID |
-| `oidc.adminGroup` | `skillsctl-admins` | Admin group name. Not used by any operation yet. |
+| `oidc.adminGroup` | `skillsctl-admins` | Group whose members can unpublish any skill. `""` for no admins. |
 | `oidc.groupsClaim` | `groups` | JWT claim name containing group membership |
 
 Set `oidc.issuerURL` and `oidc.clientID` to enable authentication. See [Configuration reference](/server/configuration/) for details on OIDC setup.

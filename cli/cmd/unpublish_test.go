@@ -122,11 +122,10 @@ func TestUnpublishMessages(t *testing.T) {
 		{name: "install when no version is left", args: []string{"install", "my-skill"}, err: unpublishedErr(t, nil), want: "every version of my-skill was unpublished"},
 		{name: "unpublish again", args: unpublish, err: withReason, want: "my-skill@1.2.0 was unpublished: contained a key"},
 		{name: "missing", args: unpublish, err: connect.NewError(connect.CodeNotFound, nil), want: `version 1.2.0 of skill "my-skill" not found`},
-		{name: "not the owner", args: unpublish, err: connect.NewError(connect.CodePermissionDenied, nil), want: "permission denied. You are not the owner of this skill"},
+		{name: "not the owner", args: unpublish, err: connect.NewError(connect.CodePermissionDenied, nil), want: "permission denied. Only the owner of this skill or an admin can unpublish it"},
 		{name: "not logged in", args: unpublish, err: connect.NewError(connect.CodeUnauthenticated, nil), want: "not authenticated. Run 'skillsctl auth login' and try again"},
 		{name: "older registry", args: unpublish, err: connect.NewError(connect.CodeUnimplemented, nil), want: "this registry does not support unpublishing"},
-		{name: "no version", args: []string{"unpublish", "my-skill", "--yes"}, want: "name a version, for example my-skill@1.2.0"},
-		{name: "empty version", args: []string{"unpublish", "my-skill@", "--yes"}, want: "name a version, for example my-skill@1.2.0"},
+		{name: "empty version", args: []string{"unpublish", "my-skill@", "--yes"}, want: "name a version after the @, or leave out the @ to unpublish every version"},
 		{name: "invalid name", args: []string{"unpublish", "My_Skill@1.2.0", "--yes"}, want: "skill name must be lowercase alphanumeric with hyphens, cannot start or end with a hyphen"},
 	}
 	for _, tt := range tests {
@@ -171,6 +170,59 @@ func TestExploreShowUnpublished(t *testing.T) {
 			_, got, _ := strings.Cut(stdout, "Source:      internal\n")
 			if got != tt.want {
 				t.Errorf("got %q\nwant %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestUnpublishEveryVersion(t *testing.T) {
+	const list = "This unpublishes every version of data-pipeline: 1.3.0, 1.2.0\n"
+	const question = "Unpublish data-pipeline? This can't be undone. [y/N] "
+	left := []*skillsctlv1.SkillVersion{{Version: "1.3.0"}, {Version: "1.2.0"}}
+	tests := []struct {
+		name       string
+		skill      string
+		versions   []*skillsctlv1.SkillVersion
+		in         string
+		yes        bool
+		wantStderr string
+		wantErr    string
+	}{
+		{name: "yes", skill: "data-pipeline", versions: left, in: "y\n", wantStderr: list + question},
+		{name: "no", skill: "data-pipeline", versions: left, in: "n\n", wantStderr: list + question, wantErr: "nothing was unpublished"},
+		{name: "--yes", skill: "data-pipeline", versions: left, yes: true},
+		{name: "none left", skill: "data-pipeline", in: "y\n", wantErr: "every version of data-pipeline was unpublished"},
+		{name: "missing", skill: "nope", in: "y\n", wantErr: `skill "nope" not found`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stub := &testutil.StubRegistryService{Skills: testutil.SeedSkills(), Versions: tt.versions}
+			ts := testutil.NewStubServerFrom(t, stub)
+			args := []string{"unpublish", tt.skill}
+			if tt.yes {
+				args = append(args, "--yes")
+			}
+			stdout, stderr, err := runWithInput(ts.URL, strings.NewReader(tt.in), args...)
+			if !strings.Contains(stderr, tt.wantStderr) {
+				t.Errorf("stderr = %q, want %q", stderr, tt.wantStderr)
+			}
+			if tt.wantErr != "" {
+				if err == nil || err.Error() != tt.wantErr {
+					t.Errorf("error = %v, want %q", err, tt.wantErr)
+				}
+				if stub.Unpublished != nil {
+					t.Errorf("sent %v", stub.Unpublished)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r := stub.Unpublished; r.GetName() != tt.skill || r.GetVersion() != "" {
+				t.Errorf("request = %v", r)
+			}
+			if stdout != "Unpublished data-pipeline.\n" {
+				t.Errorf("stdout = %q", stdout)
 			}
 		})
 	}

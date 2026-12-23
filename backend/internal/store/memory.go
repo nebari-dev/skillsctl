@@ -185,29 +185,38 @@ func (m *Memory) Unpublish(_ context.Context, u Unpublish) ([]*skillsctlv1.Skill
 	}
 
 	versions := m.versions[u.Name]
-	i = slices.IndexFunc(versions, func(v memoryVersion) bool { return v.meta.Version == u.Version })
-	if i < 0 {
-		return nil, fmt.Errorf("%w: version %s of skill %s", ErrNotFound, u.Version, u.Name)
-	}
-	if versions[i].meta.UnpublishedAt != nil {
-		return nil, &UnpublishedError{Name: u.Name, Version: versions[i].meta}
-	}
-
-	// Earlier callers can still hold the old record, so change a copy.
-	record := proto.CloneOf(versions[i].meta)
-	record.UnpublishedAt = timestamppb.Now()
-	record.UnpublishedBy = u.By
-	record.UnpublishReason = u.Reason
-	versions[i] = memoryVersion{meta: record}
-
+	var erased []*skillsctlv1.SkillVersion
 	all := make([]*skillsctlv1.SkillVersion, len(versions))
 	for i, v := range versions {
 		all[i] = v.meta
+		if u.Version != "" && v.meta.Version != u.Version {
+			continue
+		}
+		if v.meta.UnpublishedAt != nil {
+			if u.Version != "" {
+				return nil, &UnpublishedError{Name: u.Name, Version: v.meta}
+			}
+			continue
+		}
+		// Earlier callers can still hold the old record, so change a copy.
+		record := proto.CloneOf(v.meta)
+		record.UnpublishedAt = timestamppb.Now()
+		record.UnpublishedBy = u.By
+		record.UnpublishReason = u.Reason
+		versions[i] = memoryVersion{meta: record}
+		all[i] = record
+		erased = append(erased, record)
 	}
-	if u.Version == skill.LatestVersion {
+	if len(erased) == 0 {
+		if u.Version != "" {
+			return nil, fmt.Errorf("%w: version %s of skill %s", ErrNotFound, u.Version, u.Name)
+		}
+		return nil, &UnpublishedError{Name: u.Name}
+	}
+	if u.Version == "" || u.Version == skill.LatestVersion {
 		skill.LatestVersion = LatestVersion(all)
 	}
-	return []*skillsctlv1.SkillVersion{record}, nil
+	return erased, nil
 }
 
 func hasAnyTag(skillTags, filterTags []string) bool {

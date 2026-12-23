@@ -378,32 +378,43 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 		return nil, fmt.Errorf("%w: not the owner of skill %q", store.ErrPermissionDenied, u.Name)
 	}
 
-	isTarget := func(v *skillsctlv1.SkillVersion) bool { return v.Version == u.Version }
 	versions, err := r.versions(ctx, tx, u.Name)
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(versions, isTarget)
-	if i < 0 {
-		return nil, fmt.Errorf("%w: %s@%s", store.ErrNotFound, u.Name, u.Version)
+	targets := map[string]bool{}
+	for _, v := range versions {
+		if u.Version != "" && v.Version != u.Version {
+			continue
+		}
+		if v.UnpublishedAt == nil {
+			targets[v.Version] = true
+		} else if u.Version != "" {
+			return nil, &store.UnpublishedError{Name: u.Name, Version: v}
+		}
 	}
-	if versions[i].UnpublishedAt != nil {
-		return nil, &store.UnpublishedError{Name: u.Name, Version: versions[i]}
+	if len(targets) == 0 {
+		if u.Version != "" {
+			return nil, fmt.Errorf("%w: %s@%s", store.ErrNotFound, u.Name, u.Version)
+		}
+		return nil, &store.UnpublishedError{Name: u.Name}
 	}
 
-	_, err = tx.ExecContext(ctx,
-		r.sql(`UPDATE {versions} SET content = NULL, unpublished_at = {now}, unpublished_by = ?, unpublish_reason = ? WHERE skill_name = ? AND version = ?`),
-		u.By, u.Reason, u.Name, u.Version,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("unpublish version: %w", err)
+	for version := range targets {
+		_, err = tx.ExecContext(ctx,
+			r.sql(`UPDATE {versions} SET content = NULL, unpublished_at = {now}, unpublished_by = ?, unpublish_reason = ? WHERE skill_name = ? AND version = ?`),
+			u.By, u.Reason, u.Name, version,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("unpublish version: %w", err)
+		}
 	}
 	// Read the records again for the time the database set.
 	versions, err = r.versions(ctx, tx, u.Name)
 	if err != nil {
 		return nil, err
 	}
-	if u.Version == latest {
+	if targets[latest] {
 		_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET latest_version = ? WHERE name = ?`), store.LatestVersion(versions), u.Name)
 		if err != nil {
 			return nil, fmt.Errorf("update latest_version: %w", err)
@@ -419,7 +430,7 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 			log.Printf("unpublished %q, but old content remains in the database files for now: %v", u.Name, err)
 		}
 	}
-	return slices.DeleteFunc(versions, func(v *skillsctlv1.SkillVersion) bool { return !isTarget(v) }), nil
+	return slices.DeleteFunc(versions, func(v *skillsctlv1.SkillVersion) bool { return !targets[v.Version] }), nil
 }
 
 // scanner is satisfied by both *sql.Row and *sql.Rows.

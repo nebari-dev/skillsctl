@@ -114,7 +114,7 @@ Use this endpoint after a deploy to confirm the release actually republished its
 |----------|----------|-------------|
 | `OIDC_ISSUER_URL` | No | OIDC issuer URL. If unset, `DEV_MODE=true` is required and auth is disabled. |
 | `OIDC_CLIENT_ID` | No | OIDC client ID. Returned to the CLI via `/auth/config` so the CLI can self-configure. |
-| `OIDC_ADMIN_GROUP` | No | Admin group name, matched against the JWT `groups` claim (or `OIDC_GROUPS_CLAIM`). Not used by any operation yet. |
+| `OIDC_ADMIN_GROUP` | No | Group whose members can unpublish any skill, matched against the JWT `groups` claim (or `OIDC_GROUPS_CLAIM`). Default: `skillsctl-admins`. Set it to an empty value to have no admins. |
 | `OIDC_GROUPS_CLAIM` | No | JWT claim name containing group membership. Default: `groups`. |
 | `OIDC_DEVICE_CLIENT_ID` | No | Public client ID for CLI device flow. Returned to CLI via /auth/config. |
 
@@ -154,7 +154,7 @@ Auth0 uses namespaced custom claims. Set `OIDC_GROUPS_CLAIM` to the full claim n
 
 ### Admin access
 
-The server has no admin operations yet. `OIDC_ADMIN_GROUP` (default: `skillsctl-admins`) and `OIDC_GROUPS_CLAIM` are read at startup, but membership in the group grants nothing beyond what any authenticated user can do.
+Members of `OIDC_ADMIN_GROUP` (default: `skillsctl-admins`) can unpublish any skill. See [Admin access](/concepts/auth/#admin-access).
 
 ### What the CLI needs
 

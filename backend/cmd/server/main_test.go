@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestIsDevMode(t *testing.T) {
 	tests := []struct {
@@ -46,6 +49,32 @@ func TestListenHost(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := listenHost(tt.host, tt.authEnabled); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAdminGroup(t *testing.T) {
+	group := func(s string) *string { return &s }
+	tests := []struct {
+		name string
+		env  *string
+		want string
+	}{
+		{name: "unset", want: "skillsctl-admins"},
+		{name: "empty means no admins", env: group(""), want: ""},
+		{name: "set", env: group("platform"), want: "platform"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("OIDC_ADMIN_GROUP", "") // restores the variable afterwards
+			if tt.env == nil {
+				_ = os.Unsetenv("OIDC_ADMIN_GROUP")
+			} else {
+				t.Setenv("OIDC_ADMIN_GROUP", *tt.env)
+			}
+			if got := adminGroup(); got != tt.want {
 				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})

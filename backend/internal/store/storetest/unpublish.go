@@ -19,6 +19,7 @@ func RunUnpublish(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("Steps", func(t *testing.T) { testUnpublishSteps(t, newDB) })
 	t.Run("EqualVersions", func(t *testing.T) { testUnpublishEqualVersions(t, newDB) })
 	t.Run("Record", func(t *testing.T) { testUnpublishRecord(t, newDB) })
+	t.Run("Rest", func(t *testing.T) { testUnpublishRest(t, newDB) })
 	t.Run("Concurrent", func(t *testing.T) { testConcurrentUnpublish(t, newDB) })
 }
 
@@ -63,6 +64,14 @@ func testUnpublishSteps(t *testing.T, newDB func(t *testing.T) [2]store.Reposito
 			wantLatest: "1.0.5", wantRemoved: []string{"1.1.0", "2.0.0-rc.1"}},
 		{name: "every version", steps: removeAll,
 			wantRemoved: []string{"1.0.0", "1.1.0", "2.0.0-rc.1"}},
+		{name: "every version at once", steps: []step{{remove: remove("")}},
+			wantRemoved: []string{"1.0.0", "1.1.0", "2.0.0-rc.1"}},
+		{name: "every version at once, twice", steps: []step{{remove: remove("")}, {remove: remove(""), wantErr: store.ErrUnpublished}},
+			wantRemoved: []string{"1.0.0", "1.1.0", "2.0.0-rc.1"}},
+		{name: "every version at once, by another user", steps: []step{{remove: store.Unpublish{Name: "demo", Actor: "bob"}, wantErr: store.ErrPermissionDenied}},
+			wantLatest: "2.0.0-rc.1"},
+		{name: "every version of a missing skill", steps: []step{{remove: store.Unpublish{Name: "nope", Actor: "ann"}, wantErr: store.ErrNotFound}},
+			wantLatest: "2.0.0-rc.1"},
 		{name: "the owner brings the skill back", steps: append(removeAll[:3:3], step{publish: publishAs("ann", "0.1.0")}),
 			wantLatest: "0.1.0", wantRemoved: []string{"1.0.0", "1.1.0", "2.0.0-rc.1"}},
 		{name: "nobody else gets the name", steps: append(removeAll[:3:3], step{publish: publishAs("bob", "0.1.0"), wantErr: store.ErrPermissionDenied}),
@@ -220,6 +229,48 @@ func testUnpublishEqualVersions(t *testing.T, newDB func(t *testing.T) [2]store.
 	}
 	if skill.LatestVersion != "1.0.0" {
 		t.Errorf("latest = %q, want 1.0.0", skill.LatestVersion)
+	}
+}
+
+// Unpublishing a skill keeps the records of versions that were already removed.
+func testUnpublishRest(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
+	ctx := context.Background()
+	repo := newDB(t)[0]
+	seedDemo(t, repo)
+	if err := (publish{name: "other", version: "1.0.0", owner: "ann"}).to(repo); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.Unpublish(ctx, store.Unpublish{Name: "demo", Version: "1.1.0", Actor: "ann", Reason: "first"}); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := repo.Unpublish(ctx, store.Unpublish{Name: "demo", Actor: "ann", Reason: "second"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reasons := func(versions []*skillsctlv1.SkillVersion) map[string]string {
+		m := map[string]string{}
+		for _, v := range versions {
+			m[v.Version] = v.UnpublishReason
+		}
+		return m
+	}
+	if got, want := reasons(removed), map[string]string{"1.0.0": "second", "2.0.0-rc.1": "second"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("returned %v, want %v", got, want)
+	}
+	_, versions, err := repo.GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := reasons(versions), map[string]string{"1.0.0": "second", "1.1.0": "first", "2.0.0-rc.1": "second"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("records = %v, want %v", got, want)
+	}
+	for _, v := range []string{"1.0.0", "2.0.0-rc.1"} {
+		if _, _, err := repo.GetSkillContent(ctx, "demo", v, ""); !errors.Is(err, store.ErrUnpublished) {
+			t.Errorf("content of %s: error = %v, want ErrUnpublished", v, err)
+		}
+	}
+	if _, _, err := repo.GetSkillContent(ctx, "other", "", ""); err != nil {
+		t.Errorf("another skill: %v", err)
 	}
 }
 

@@ -19,8 +19,9 @@ import (
 
 // Service implements the RegistryService ConnectRPC handler.
 type Service struct {
-	store  store.Repository
-	limits skillpkg.Limits
+	store      store.Repository
+	limits     skillpkg.Limits
+	adminGroup string
 }
 
 // Option is a functional option for configuring a Service.
@@ -29,6 +30,12 @@ type Option func(*Service)
 // WithLimits sets the resource limits used when validating tarball publishes.
 func WithLimits(l skillpkg.Limits) Option {
 	return func(s *Service) { s.limits = l }
+}
+
+// WithAdminGroup sets the group whose members may unpublish any skill. Without
+// it, nobody is an admin.
+func WithAdminGroup(group string) Option {
+	return func(s *Service) { s.adminGroup = group }
 }
 
 var _ skillsctlv1connect.RegistryServiceHandler = (*Service)(nil)
@@ -189,6 +196,7 @@ func (s *Service) UnpublishSkill(ctx context.Context, req *connect.Request[skill
 		Name:    msg.Name,
 		Version: msg.Version,
 		Actor:   claims.Subject,
+		Admin:   auth.IsAdmin(s.adminGroup, claims),
 		By:      by,
 		Reason:  msg.Reason,
 	})

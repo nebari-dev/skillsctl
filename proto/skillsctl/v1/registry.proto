@@ -13,8 +13,9 @@ service RegistryService {
   // Write - requires valid OIDC token
   rpc PublishSkill(PublishSkillRequest) returns (PublishSkillResponse);
 
-  // Erases the content of a version. Only the owner of the skill may do this.
-  // It cannot be undone, and the version number cannot be used again.
+  // Erases the content of one version, or of every version that is left. Only
+  // the owner of the skill and admins may do this. It cannot be undone, and the
+  // version numbers cannot be used again.
   rpc UnpublishSkill(UnpublishSkillRequest) returns (UnpublishSkillResponse);
 
   // Read - unauthenticated (auth enforced by interceptor when configured)
@@ -59,7 +60,7 @@ message PublishSkillResponse {
 
 message UnpublishSkillRequest {
   string name = 1;
-  string version = 2;
+  string version = 2; // empty: every version
   string reason = 3; // optional, and visible to everyone who can read the skill
 }
 

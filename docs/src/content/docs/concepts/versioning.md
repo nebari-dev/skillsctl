@@ -24,7 +24,7 @@ skillsctl install my-skill@1.0.0 --digest sha256:abc123...
 
 ### Unpublishing a version
 
-The owner of a skill can [unpublish](/cli/unpublish/) a version. The registry erases the content and keeps a record: the digest, the changelog, who published it, and who removed it, when and why. The version number can't be used again, so a version you have pinned never changes its content. It either installs as it was, or fails with a message that it was unpublished.
+The owner of a skill and admins can [unpublish](/cli/unpublish/) a version, or the whole skill. The registry erases the content and keeps a record: the digest, the changelog, who published it, and who removed it, when and why. The version number can't be used again, so a version you have pinned never changes its content. It either installs as it was, or fails with a message that it was unpublished.
 
 ### latest_version tracking
 
@@ -74,13 +74,13 @@ Using subject instead of email means:
 
 ### What ownership enforces
 
-Once a skill is owned by a subject, only that subject can publish or unpublish versions of it. Other users receive an error if they attempt to publish to a skill name they don't own.
+Once a skill is owned by a subject, only that subject can publish new versions of it. Only that subject and admins can unpublish. Other users receive an error if they attempt to publish to a skill name they don't own.
 
 Ownership is established on first publish. There is no separate ownership claim step.
 
 ### Transferring ownership
 
-Ownership transfer is not currently supported, and there is no admin override: members of `OIDC_ADMIN_GROUP` cannot publish to skills they do not own. To take over an unmaintained skill, an operator with database access can update its owner field directly.
+Ownership transfer is not currently supported. Members of `OIDC_ADMIN_GROUP` can unpublish any skill, but they cannot publish to skills they do not own. To take over an unmaintained skill, an operator with database access can update its owner field directly.
 
 ## Next steps
 

@@ -51,7 +51,7 @@ func main() {
 		IssuerURL:      envOr("OIDC_ISSUER_URL", ""),
 		ClientID:       envOr("OIDC_CLIENT_ID", ""),
 		DeviceClientID: envOr("OIDC_DEVICE_CLIENT_ID", ""),
-		AdminGroup:     envOr("OIDC_ADMIN_GROUP", "skillsctl-admins"),
+		AdminGroup:     adminGroup(),
 		GroupsClaim:    envOr("OIDC_GROUPS_CLAIM", "groups"),
 	}
 
@@ -223,6 +223,15 @@ func resolveSeedVersion(build, appVersion string) (string, error) {
 		return "", fmt.Errorf("APP_VERSION %q does not match build version %q; this binary must not publish skills as %s", appVersion, build, appVersion)
 	}
 	return build, nil
+}
+
+// adminGroup returns the group whose members are admins. Unlike with envOr, a
+// variable that is set but empty has a meaning: there are no admins.
+func adminGroup() string {
+	if group, ok := os.LookupEnv("OIDC_ADMIN_GROUP"); ok {
+		return group
+	}
+	return "skillsctl-admins"
 }
 
 // listenHost returns the address to listen on. Without authentication that is

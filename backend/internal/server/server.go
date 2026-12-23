@@ -58,7 +58,7 @@ func New(skillStore store.Repository, authValidator auth.TokenValidator, authCfg
 
 	interceptor := auth.NewInterceptor(authValidator)
 	path, handler := skillsctlv1connect.NewRegistryServiceHandler(
-		registry.NewService(skillStore, registry.WithLimits(cfg.limits)),
+		registry.NewService(skillStore, registry.WithLimits(cfg.limits), registry.WithAdminGroup(authCfg.AdminGroup)),
 		connect.WithInterceptors(interceptor),
 		connect.WithReadMaxBytes(maxRequestBytes(cfg.limits)),
 	)

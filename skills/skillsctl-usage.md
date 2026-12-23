@@ -218,7 +218,7 @@ skillsctl publish --dir ./my-skill --version 1.0.0 --tag relevant-tag
 
 ### "I published something by mistake"
 
-`skillsctl unpublish <name>@<version> --reason "..."` erases a version the user owns (needs skillsctl and a registry newer than 0.3.2). It can't be undone and the version number can't be used again, so confirm the exact version with the user before you run it with `--yes`. If the version contained a secret, tell the user to replace the secret: installed copies and backups still have it.
+`skillsctl unpublish <name>@<version> --reason "..."` erases a version of a skill that the user owns, and without `@<version>` it erases every version (needs skillsctl and a registry newer than 0.3.2). It can't be undone and version numbers can't be used again, so confirm exactly what to remove with the user before you run it with `--yes`. If the version contained a secret, tell the user to replace the secret: installed copies and backups still have it.
 
 ### "I want to publish all my installed skills"
 

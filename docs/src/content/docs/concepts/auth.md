@@ -83,7 +83,11 @@ Ownership of skills is keyed on the OIDC subject (`sub` claim), not on email. Su
 
 ## Admin access
 
-The server accepts an admin group name in `OIDC_ADMIN_GROUP`, matched against the JWT claim named by `OIDC_GROUPS_CLAIM` (default: `groups`). No operation uses it yet: members of the admin group currently have the same abilities as any other authenticated user.
+Admins can [unpublish](/cli/unpublish/) any skill, including the built-in `skillsctl-usage`. They can't publish to skills they don't own.
+
+A user is an admin if the group in `OIDC_ADMIN_GROUP` (default: `skillsctl-admins`) is in the token claim named by `OIDC_GROUPS_CLAIM` (default: `groups`). The names must match exactly. Keycloak can put the full path of a group in the token, such as `/skillsctl-admins`, and then the setting needs the slash too.
+
+Set `OIDC_ADMIN_GROUP` to an empty value to have no admins. Up to 0.3.2 the group had no abilities, so check who is in it before you upgrade.
 
 ## Dev mode
 
