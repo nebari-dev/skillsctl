@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -40,10 +41,20 @@ func NewService(repo store.Repository, opts ...Option) *Service {
 	return s
 }
 
+// internalError logs err and hides it from the client, because it can contain
+// details about the database.
+func internalError(action string, err error) error {
+	log.Printf("%s: %q", action, err.Error()) // quoted, because it can contain text from the client
+	return connect.NewError(connect.CodeInternal, errors.New("internal error, see the server log"))
+}
+
 func (s *Service) ListSkills(ctx context.Context, req *connect.Request[skillsctlv1.ListSkillsRequest]) (*connect.Response[skillsctlv1.ListSkillsResponse], error) {
 	skills, nextToken, err := s.store.ListSkills(ctx, req.Msg.Tags, req.Msg.SourceFilter, req.Msg.PageSize, req.Msg.PageToken)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		if errors.Is(err, store.ErrPaginationNotSupported) {
+			return nil, connect.NewError(connect.CodeUnimplemented, err)
+		}
+		return nil, internalError("list skills", err)
 	}
 	return connect.NewResponse(&skillsctlv1.ListSkillsResponse{
 		Skills:        skills,
@@ -57,7 +68,7 @@ func (s *Service) GetSkill(ctx context.Context, req *connect.Request[skillsctlv1
 		if errors.Is(err, store.ErrNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, internalError(fmt.Sprintf("get skill %q", req.Msg.Name), err)
 	}
 	return connect.NewResponse(&skillsctlv1.GetSkillResponse{
 		Skill:    skill,
@@ -117,13 +128,13 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 		if errors.Is(err, store.ErrPermissionDenied) {
 			return nil, connect.NewError(connect.CodePermissionDenied, err)
 		}
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, internalError(fmt.Sprintf("publish %q", msg.Name), err)
 	}
 
 	// Re-fetch to get authoritative state (timestamps, install_count, etc.)
 	updatedSkill, versions, err := s.store.GetSkill(ctx, msg.Name)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, internalError(fmt.Sprintf("get skill %q after publishing", msg.Name), err)
 	}
 
 	// Find the just-published version from the re-fetched list so the response
@@ -155,7 +166,7 @@ func (s *Service) GetSkillContent(ctx context.Context, req *connect.Request[skil
 		if errors.Is(err, store.ErrDigestMismatch) {
 			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
-		return nil, connect.NewError(connect.CodeInternal, err)
+		return nil, internalError(fmt.Sprintf("get content of %q", req.Msg.Name), err)
 	}
 
 	return connect.NewResponse(&skillsctlv1.GetSkillContentResponse{
