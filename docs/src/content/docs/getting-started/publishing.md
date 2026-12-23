@@ -105,7 +105,7 @@ skillsctl publish --dir ./sql-writer --version 1.0.0
 ```
 
 ```
-Error: version 1.0.0 of sql-writer already exists
+Error: already exists: version 1.0.0 of sql-writer
 ```
 
 To release an update, increment the version:

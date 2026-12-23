@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -58,6 +59,7 @@ func Run(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("Order", func(t *testing.T) { testOrder(t, seeded) })
 	t.Run("Unpublish", func(t *testing.T) { RunUnpublish(t, newDB) })
 	t.Run("CountInstall", func(t *testing.T) { RunCountInstall(t, newDB) })
+	t.Run("SameVersion", func(t *testing.T) { RunSameVersion(t, newDB) })
 	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seededPair) })
 }
 
@@ -178,6 +180,66 @@ func CheckCountWhileLocked(t *testing.T, repo store.Repository, unlock func()) {
 	}
 	if skill.InstallCount != 1 {
 		t.Errorf("installs = %d, want 1", skill.InstallCount)
+	}
+}
+
+// RunSameVersion checks that a version cannot be published again in another
+// spelling. newDB is the same as for Run.
+func RunSameVersion(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
+	tests := []struct {
+		first, next string
+		same        bool
+	}{
+		{first: "1.0.0", next: "v1.0.0", same: true},
+		{first: "v1.0.0", next: "1.0.0", same: true},
+		{first: "1.0.0", next: "1.0.0+x", same: true},
+		{first: "1.0.0+x", next: "v1.0.0+y", same: true},
+		{first: "1.0.0-rc.1", next: "v1.0.0-rc.1+x", same: true},
+		{first: "1.0.0", next: "1.0.0-rc.1"},
+		{first: "1.0.0", next: "1.0.1"},
+	}
+	for _, tt := range tests {
+		for _, unpublished := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s then %s, unpublished %v", tt.first, tt.next, unpublished), func(t *testing.T) {
+				ctx := context.Background()
+				repo := newDB(t)[0]
+				if err := (publish{name: "demo", version: tt.first, owner: "ann", description: "first"}).to(repo); err != nil {
+					t.Fatal(err)
+				}
+				if unpublished {
+					if _, err := repo.Unpublish(ctx, store.Unpublish{Name: "demo", Version: tt.first, Actor: "ann"}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				// Versions belong to one skill.
+				if err := (publish{name: "other", version: tt.next, owner: "ann"}).to(repo); err != nil {
+					t.Fatal(err)
+				}
+
+				err := (publish{name: "demo", version: tt.next, owner: "ann", description: "second"}).to(repo)
+				if !tt.same {
+					if err != nil {
+						t.Fatal(err)
+					}
+					return
+				}
+				if !errors.Is(err, store.ErrAlreadyExists) {
+					t.Fatalf("error = %v, want ErrAlreadyExists", err)
+				}
+				for _, version := range []string{tt.first, tt.next} {
+					if !strings.Contains(err.Error(), version) {
+						t.Errorf("error %q does not name %s", err, version)
+					}
+				}
+				skill, versions, err := repo.GetSkill(ctx, "demo")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if len(versions) != 1 || skill.Description != "first" {
+					t.Errorf("the refused publish changed the skill: %v, %v", skill, versions)
+				}
+			})
+		}
 	}
 }
 
@@ -447,6 +509,13 @@ func testConcurrentPublish(t *testing.T, seeded func(t *testing.T, publishes ...
 			next:       func(int) publish { return publish{name: "race", version: "1.0.0", owner: "ann"} },
 			want:       map[error]int{nil: 1, store.ErrAlreadyExists: n - 1},
 			wantLatest: "1.0.0",
+		},
+		{
+			name:       "the same version in different spellings",
+			seed:       []publish{{name: "race", version: "2.0.0", owner: "ann"}},
+			next:       func(i int) publish { return publish{name: "race", version: fmt.Sprintf("1.0.0+%d", i), owner: "ann"} },
+			want:       map[error]int{nil: 1, store.ErrAlreadyExists: n - 1},
+			wantLatest: "2.0.0",
 		},
 		{
 			name:       "a new name claimed by different owners",

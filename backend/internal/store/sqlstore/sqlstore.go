@@ -237,6 +237,13 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 		if existingOwner != skill.Owner {
 			return fmt.Errorf("%w: not the owner of skill %q", store.ErrPermissionDenied, skill.Name)
 		}
+		versions, err := r.versions(ctx, tx, skill.Name)
+		if err != nil {
+			return err
+		}
+		if err := store.CheckNewVersion(skill.Name, version.Version, versions); err != nil {
+			return err
+		}
 		// Update latest_version only if semver-greater.
 		if store.CompareVersions(version.Version, existingLatest) > 0 {
 			_, err = tx.ExecContext(ctx,

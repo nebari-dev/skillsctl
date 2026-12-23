@@ -97,10 +97,12 @@ func (m *Memory) CreateSkillVersion(_ context.Context, skill *skillsctlv1.Skill,
 		}
 
 		// Duplicate version check.
+		var versions []*skillsctlv1.SkillVersion
 		for _, v := range m.versions[skill.Name] {
-			if v.meta.Version == version.Version {
-				return fmt.Errorf("%w: version %s of skill %q", ErrAlreadyExists, version.Version, skill.Name)
-			}
+			versions = append(versions, v.meta)
+		}
+		if err := CheckNewVersion(skill.Name, version.Version, versions); err != nil {
+			return err
 		}
 
 		// Update latest_version only if the new version is semver-greater.

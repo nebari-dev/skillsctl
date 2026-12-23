@@ -78,8 +78,11 @@ On servers with OIDC configured, you must be logged in before publishing. Run `s
 
 ## Common errors
 
-**Error: version "X" already exists for skill "NAME"**
-That version has already been published. Choose a new version number.
+**Error: already exists: version X of NAME**
+That version has already been published, or was [unpublished](/cli/unpublish/). Choose a new version number.
+
+**Error: already exists: NAME@X, and Y is the same version**
+A leading `v` and anything after a `+` [don't make a different version](/concepts/versioning/#semver-is-required). Choose a new version number.
 
 **Error: missing SKILL.md at root of directory**
 The directory passed to `--dir` must contain a `SKILL.md` file at its top level.
