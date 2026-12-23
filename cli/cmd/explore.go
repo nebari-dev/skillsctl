@@ -63,11 +63,12 @@ func addExploreCmd(root *cobra.Command) {
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
-			skill, versions, err := client.GetSkill(context.Background(), args[0])
+			resp, err := client.GetSkillHistory(context.Background(), args[0])
 			if err != nil {
 				return fmt.Errorf("skill not found: %w", err)
 			}
-			printSkillDetail(cmd.OutOrStdout(), skill, versions)
+			printSkillDetail(cmd.OutOrStdout(), resp.Skill, resp.Versions)
+			printUnpublished(cmd.OutOrStdout(), resp.UnpublishedVersions)
 
 			verbose, _ := cmd.Flags().GetBool("verbose")
 			if verbose {

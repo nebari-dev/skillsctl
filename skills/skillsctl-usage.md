@@ -216,6 +216,10 @@ skillsctl auth login
 skillsctl publish --dir ./my-skill --version 1.0.0 --tag relevant-tag
 ```
 
+### "I published something by mistake"
+
+`skillsctl unpublish <name>@<version> --reason "..."` erases a version the user owns (needs skillsctl and a registry newer than 0.3.2). It can't be undone and the version number can't be used again, so confirm the exact version with the user before you run it with `--yes`. If the version contained a secret, tell the user to replace the secret: installed copies and backups still have it.
+
 ### "I want to publish all my installed skills"
 
 1. List installed skills: `ls ~/.claude/skills/`
@@ -253,4 +257,5 @@ skillsctl auth login
 - **"Not authenticated"** - run `skillsctl auth login`
 - **"Server does not require authentication"** - the registry is running in dev mode, no login needed
 - **"Version X already exists"** - versions are immutable, bump the version number
+- **"was unpublished"** - the owner removed this version, and the message gives their reason if they left one. Run `skillsctl explore show <name>` to see which versions are left, and ask the user before you install another one
 - **"Permission denied"** - you're not the owner of this skill (only the original publisher can update it)

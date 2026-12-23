@@ -70,6 +70,8 @@ Published git-conventional@1.1.0 (sha256:...)
 
 Once a version is published, it cannot be overwritten. Publishing `git-conventional@1.0.0` a second time returns an error. Increment the version number to publish an update.
 
+To take back a version, use [`unpublish`](/cli/unpublish/). Its version number stays taken.
+
 ## Authentication
 
 On servers with OIDC configured, you must be logged in before publishing. Run `skillsctl auth login` first. Ownership of a skill is tied to your OIDC subject (not your email), so the same account must be used for all versions of a skill.

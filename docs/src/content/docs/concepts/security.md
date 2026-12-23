@@ -28,7 +28,7 @@ Ownership does not prevent a malicious user from publishing a malicious skill un
 
 ### Version immutability
 
-Once a version is published, its content cannot be changed. This means that if you install `code-review@1.3.0` and verify it today, the content of `code-review@1.3.0` will be identical if you install it again tomorrow. A publisher cannot silently update a pinned version with malicious content.
+Once a version is published, its content cannot be changed. This means that if you install `code-review@1.3.0` and verify it today, the content of `code-review@1.3.0` will be identical if you install it again tomorrow. A publisher cannot silently update a pinned version with malicious content. They can [unpublish](/cli/unpublish/) it, and then installing it fails.
 
 Immutability only protects pinned versions. If you install `latest`, you will get whatever the publisher designates as the latest version, which can change.
 
@@ -50,7 +50,7 @@ Publishing requires an authenticated OIDC token. In production deployments with 
 
 ### Audit trail
 
-The database records who published each version (`published_by`). This is the email claim of the user at publish time, and it is empty when the token has no `email` claim, so make sure your OIDC client includes the `email` scope. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history.
+The database records who published each version (`published_by`). This is the email claim of the user at publish time, and it is empty when the token has no `email` claim, so make sure your OIDC client includes the `email` scope. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history. Unpublished versions stay in that history, with who removed them, when and why.
 
 ## Limitations and what is not solved
 

@@ -58,6 +58,7 @@ export default defineConfig({
             { label: 'explore', link: '/cli/explore/' },
             { label: 'install', link: '/cli/install/' },
             { label: 'publish', link: '/cli/publish/' },
+            { label: 'unpublish', link: '/cli/unpublish/' },
             { label: 'auth', link: '/cli/auth/' },
             { label: 'config', link: '/cli/config/' },
             {

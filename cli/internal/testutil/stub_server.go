@@ -31,6 +31,12 @@ type StubRegistryService struct {
 	Versions []*skillsctlv1.SkillVersion
 	// Published is the last publish request received.
 	Published *skillsctlv1.PublishSkillRequest
+	// UnpublishedVersions is what GetSkill returns for every skill.
+	UnpublishedVersions []*skillsctlv1.SkillVersion
+	// Unpublished is the last unpublish request received.
+	Unpublished  *skillsctlv1.UnpublishSkillRequest
+	UnpublishErr error // if set, UnpublishSkill returns this error
+	ContentErr   error // if set, GetSkillContent returns this error
 }
 
 func (s *StubRegistryService) ListSkills(_ context.Context, _ *connect.Request[skillsctlv1.ListSkillsRequest]) (*connect.Response[skillsctlv1.ListSkillsResponse], error) {
@@ -40,7 +46,7 @@ func (s *StubRegistryService) ListSkills(_ context.Context, _ *connect.Request[s
 func (s *StubRegistryService) GetSkill(_ context.Context, req *connect.Request[skillsctlv1.GetSkillRequest]) (*connect.Response[skillsctlv1.GetSkillResponse], error) {
 	for _, sk := range s.Skills {
 		if sk.Name == req.Msg.Name {
-			return connect.NewResponse(&skillsctlv1.GetSkillResponse{Skill: sk, Versions: s.Versions}), nil
+			return connect.NewResponse(&skillsctlv1.GetSkillResponse{Skill: sk, Versions: s.Versions, UnpublishedVersions: s.UnpublishedVersions}), nil
 		}
 	}
 	return nil, connect.NewError(connect.CodeNotFound, nil)
@@ -66,7 +72,20 @@ func (s *StubRegistryService) PublishSkill(_ context.Context, req *connect.Reque
 	}), nil
 }
 
+func (s *StubRegistryService) UnpublishSkill(_ context.Context, req *connect.Request[skillsctlv1.UnpublishSkillRequest]) (*connect.Response[skillsctlv1.UnpublishSkillResponse], error) {
+	s.Unpublished = req.Msg
+	if s.UnpublishErr != nil {
+		return nil, s.UnpublishErr
+	}
+	return connect.NewResponse(&skillsctlv1.UnpublishSkillResponse{
+		Unpublished: []*skillsctlv1.SkillVersion{{Version: req.Msg.Version, UnpublishReason: req.Msg.Reason}},
+	}), nil
+}
+
 func (s *StubRegistryService) GetSkillContent(_ context.Context, req *connect.Request[skillsctlv1.GetSkillContentRequest]) (*connect.Response[skillsctlv1.GetSkillContentResponse], error) {
+	if s.ContentErr != nil {
+		return nil, s.ContentErr
+	}
 	if s.Content == nil {
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
