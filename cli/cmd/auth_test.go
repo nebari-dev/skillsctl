@@ -231,7 +231,8 @@ func TestAuthLogin_ThenPublishUsesToken(t *testing.T) {
 	})
 
 	// Use a real stub server for ConnectRPC publish endpoint so proto content types work.
-	// We'll use a separate server and capture auth there.
+	// The login server forwards to it, because the token is only sent to the server
+	// the user logged in to.
 	pubStub := testutil.NewStubServer(t, nil)
 
 	tmpDir := t.TempDir()
@@ -265,8 +266,7 @@ func TestAuthLogin_ThenPublishUsesToken(t *testing.T) {
 
 	// Step 2: Publish with the saved token (talks to stub server)
 	// Use a custom HTTP handler that wraps the stub to capture the auth header
-	captureMux := http.NewServeMux()
-	captureMux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		gotAuth = r.Header.Get("Authorization")
 		// Proxy to the real stub server
 		proxyReq, _ := http.NewRequest(r.Method, pubStub.URL+r.URL.Path, r.Body)
@@ -287,8 +287,6 @@ func TestAuthLogin_ThenPublishUsesToken(t *testing.T) {
 		_, _ = buf.ReadFrom(resp.Body)
 		_, _ = w.Write(buf.Bytes())
 	})
-	captureServer := httptest.NewServer(captureMux)
-	t.Cleanup(captureServer.Close)
 
 	pubRoot := cmd.NewRootCmd()
 	pubRoot.SetOut(&bytes.Buffer{})
@@ -298,7 +296,7 @@ func TestAuthLogin_ThenPublishUsesToken(t *testing.T) {
 		"--version", "1.0.0",
 		"--description", "test",
 		"--dir", skillDir,
-		"--api-url", captureServer.URL,
+		"--api-url", ts.URL,
 		"--credentials-path", credsPath,
 	})
 	if err := pubRoot.Execute(); err != nil {

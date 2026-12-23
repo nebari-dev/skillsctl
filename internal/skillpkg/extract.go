@@ -96,7 +96,7 @@ func extractInto(tarball []byte, destDir string, limits Limits) error {
 		return fmt.Errorf("gzip: %w", err)
 	}
 	defer func() { _ = gr.Close() }()
-	tr := tar.NewReader(gr)
+	tr := tar.NewReader(limitUnpacked(gr, limits))
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {

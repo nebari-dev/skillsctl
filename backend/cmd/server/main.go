@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -24,6 +26,13 @@ import (
 var buildVersion = "dev"
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		if err := checkHealth(os.Getenv("HEALTH_PORT")); err != nil {
+			log.Fatalf("health check: %v", err)
+		}
+		return
+	}
+
 	port := envOr("PORT", "8080")
 
 	dbCfg := database.Config{
@@ -93,19 +102,78 @@ func main() {
 
 	handler := server.New(repo, validator, authCfg, server.WithLimits(limits), server.WithSeedStatus(buildVersion, seedStatus))
 
-	srv := &http.Server{
-		Addr:              ":" + port,
-		Handler:           handler.Handler(),
+	srv := newHTTPServer(":"+port, handler.Handler())
+
+	maxConnections := envInt("MAX_CONNECTIONS", defaultMaxConnections)
+	if maxConnections < 0 {
+		log.Fatalf("MAX_CONNECTIONS must not be negative")
+	}
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		log.Fatalf("listen: %v", err)
+	}
+	if healthPort := os.Getenv("HEALTH_PORT"); healthPort != "" {
+		healthLn, err := net.Listen("tcp", healthAddr(healthPort))
+		if err != nil {
+			log.Fatalf("listen for health checks: %v", err)
+		}
+		go func() { log.Fatalf("health check server failed: %v", newHealthServer().Serve(healthLn)) }()
+	}
+
+	log.Printf("starting server on :%s (db: %s)", port, dbCfg)
+	if err := srv.Serve(limitConnections(ln, maxConnections)); err != nil {
+		log.Fatalf("server failed: %v", err)
+	}
+}
+
+// maxHeaderBytes leaves room for a token that lists many groups. The token is
+// parsed before its signature is checked, so anyone can make the server parse
+// this much. Go's default is 1 MB.
+const maxHeaderBytes = 32 << 10
+
+func newHTTPServer(addr string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		MaxHeaderBytes:    maxHeaderBytes,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
+}
 
-	log.Printf("starting server on :%s (db: %s)", port, dbCfg)
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatalf("server failed: %v", err)
+// healthAddr is only reachable from inside the container. The health port has no
+// connection limit, because filling it up would make the checks fail.
+func healthAddr(port string) string {
+	return net.JoinHostPort("127.0.0.1", port)
+}
+
+// newHealthServer answers health checks on a port of its own. Clients that use
+// up the connections of the main port would otherwise make the checks fail, and
+// Kubernetes would restart the server.
+func newHealthServer() *http.Server {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(http.ResponseWriter, *http.Request) {})
+	return &http.Server{Handler: mux, ReadTimeout: 5 * time.Second}
+}
+
+// checkHealth is what the "healthcheck" argument runs. The image has no shell or
+// curl that a Kubernetes probe could use instead.
+func checkHealth(port string) error {
+	if port == "" {
+		return errors.New("HEALTH_PORT is not set")
 	}
+	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}} // no proxy
+	resp, err := client.Get("http://" + healthAddr(port) + "/healthz")              //nolint:gosec // G704: always 127.0.0.1, the port comes from our own configuration
+	if err != nil {
+		return err
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("got status %s", resp.Status)
+	}
+	return nil
 }
 
 func envInt64(key string, fallback int64) int64 {

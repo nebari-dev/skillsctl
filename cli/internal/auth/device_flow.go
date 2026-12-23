@@ -21,7 +21,31 @@ const maxResponseBytes = 1024 * 1024 // 1MB
 // httpClient is used for all auth-related HTTP requests. It sets a timeout
 // to prevent indefinite hangs when servers are unreachable.
 var httpClient = &http.Client{
-	Timeout: 30 * time.Second,
+	Timeout:       30 * time.Second,
+	CheckRedirect: checkRedirect,
+}
+
+// checkRedirect keeps POST requests, which carry refresh tokens and device
+// codes, on the origin they were sent to.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 { // net/http's default limit
+		return errors.New("stopped after 10 redirects")
+	}
+	if via[0].Method != http.MethodPost {
+		return nil
+	}
+	from, err := originOf(via[0].URL)
+	if err != nil {
+		return err
+	}
+	to, err := originOf(req.URL)
+	if err != nil {
+		return err
+	}
+	if from != to {
+		return fmt.Errorf("%s redirected to %s, and login requests are not sent to other hosts", from, to)
+	}
+	return nil
 }
 
 // ErrAuthDisabled is returned when the server has no OIDC configured.
@@ -88,6 +112,13 @@ func StartDeviceFlow(ctx context.Context, serverURL string) (*DeviceFlowPending,
 	}
 	if !authCfg.Enabled {
 		return nil, ErrAuthDisabled
+	}
+	server, err := url.Parse(serverURL)
+	if err != nil {
+		return nil, fmt.Errorf("invalid server URL: %w", err)
+	}
+	if err := requireSecure(server); err != nil {
+		return nil, err
 	}
 
 	if err := validateIssuerURL(authCfg.IssuerURL); err != nil {

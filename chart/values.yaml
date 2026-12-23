@@ -21,6 +21,7 @@ serviceAccount:
   create: true
   name: ""  # defaults to release fullname
   annotations: {}
+  automount: false  # mount a Kubernetes API token in the pod; the server does not need one
 
 service:
   type: ClusterIP
@@ -58,6 +59,7 @@ oidc:
 # Server configuration
 server:
   port: 8080
+  maxConnections: 512  # open connections per pod, 0 for no limit
   dbPath: /data/skillsctl.db  # must be under persistence.mountPath
   devMode: false  # set to true to run without OIDC (disables authentication)
 
@@ -85,13 +87,13 @@ securityContext:
   seccompProfile:
     type: RuntimeDefault
 
-resources: {}
-  # requests:
-  #   cpu: 100m
-  #   memory: 128Mi
-  # limits:
-  #   cpu: 500m
-  #   memory: 256Mi
+# The memory limit keeps a server that uses too much memory from affecting the
+# rest of the node. Raise it if you raise the upload limits.
+resources:
+  requests:
+    memory: 64Mi
+  limits:
+    memory: 512Mi
 
 podAnnotations: {}
 podLabels: {}

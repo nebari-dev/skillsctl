@@ -11,6 +11,9 @@ import (
 // RefreshExpiry, TokenEndpoint, and ClientID fields are optional and support
 // silent refresh of the ID token. They are omitted on save when empty so
 // older credentials files remain forward-compatible.
+//
+// Registry is the origin the user logged in to, and the only place the token may
+// be sent. It is empty in files written before it was recorded.
 type CachedToken struct {
 	IDToken       string    `json:"id_token"`
 	Expiry        time.Time `json:"expiry"`
@@ -18,6 +21,7 @@ type CachedToken struct {
 	RefreshExpiry time.Time `json:"refresh_expiry,omitempty"`
 	TokenEndpoint string    `json:"token_endpoint,omitempty"`
 	ClientID      string    `json:"client_id,omitempty"`
+	Registry      string    `json:"registry,omitempty"`
 }
 
 // CanRefresh reports whether this token has the fields needed to attempt a

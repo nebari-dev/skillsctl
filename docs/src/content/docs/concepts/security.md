@@ -84,7 +84,7 @@ The following mitigations are planned but not yet implemented:
 
 ## Best practices for users
 
-**Review content before installing.** Use `skillsctl explore show <name> --verbose` to read the full skill content before installing it. A malicious skill will contain instructions that are suspicious on inspection.
+**Review content before installing.** Use `skillsctl explore show <name> --verbose` to read `SKILL.md` and see which other files the skill installs. Read those files too: install the skill into an empty directory with `--skills-dir` first. A malicious skill will contain instructions that are suspicious on inspection.
 
 **Verify the publisher.** Check who owns the skill with `skillsctl explore show <name>`. Install skills only from publishers you recognize and trust.
 

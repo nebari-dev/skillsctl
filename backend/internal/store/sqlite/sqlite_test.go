@@ -6,6 +6,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 
@@ -398,6 +399,8 @@ func TestRepository_CreateSkillVersion_UpdatedAtAlwaysSet(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query updated_at: %v", err)
 	}
+
+	time.Sleep(5 * time.Millisecond) // updated_at has millisecond precision
 
 	// Publish 1.0.0 (older version - should NOT update latest_version but SHOULD update updated_at)
 	err = repo.CreateSkillVersion(context.Background(),

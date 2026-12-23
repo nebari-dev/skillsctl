@@ -43,7 +43,7 @@ The script checks the archive against the release's `checksums.txt` and stops if
 
 ## go install
 
-If you have Go 1.21 or later installed, you can install directly from source:
+If you have Go 1.21 or later installed, you can install directly from source. Building needs Go 1.27.5, which older versions download by themselves. If yours reports `GOTOOLCHAIN=local`, as Go from Linux distributions and Docker images often does, run the command with `GOTOOLCHAIN=auto`:
 
 ```bash
 go install github.com/nebari-dev/skillsctl/cli@latest

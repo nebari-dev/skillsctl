@@ -15,6 +15,8 @@ func TestReportFilesQuotesControlCharacters(t *testing.T) {
 		{name: "plain", file: "docs/r\u00e9sum\u00e9 1.md", want: "docs/r\u00e9sum\u00e9 1.md"},
 		{name: "escape sequence", file: "a\x1b[2K", want: `"a\x1b[2K"`},
 		{name: "newline", file: "a\n  b", want: `"a\n  b"`},
+		{name: "blank character", file: "a\u2800b", want: `"a\u2800b"`},
+		{name: "directory", file: ".git/", want: ".git/"},
 		{name: "text direction override", file: "a\u202eb", want: `"a\u202eb"`},
 	}
 	for _, tt := range tests {

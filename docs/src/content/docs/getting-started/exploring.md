@@ -82,7 +82,7 @@ The digest identifies the exact content of a version. Pass it to [`skillsctl ins
 
 ## View skill content
 
-Add `--verbose` to include the full skill content in the output:
+Add `--verbose` to list the files in the skill and print its `SKILL.md`:
 
 ```bash
 skillsctl explore show git-commit --verbose
@@ -101,6 +101,12 @@ Versions:
   2.0.0  sha256:25512b35cbc10dfd29347bc64a18653e14ae80ad8fb46cb969662148a25431d2
   1.1.0  sha256:ea5e4da3312179cf8d09c230c786864f062e0c5c2a9ae4ede4c4abd1faaf3883
   1.0.0  sha256:b36bef8e7c70b802f86e40b0909b703c64d44368d1c3cd7579fce75e894a559b
+
+Showing git-commit@2.0.1 (sha256:15b049b0b40831980cb05f8fe95cd4618f985c876410515e2cbd7af3f0bec0cb)
+
+Files (2):
+  SKILL.md          812 bytes
+  scripts/check.sh  240 bytes  executable
 
 --- Content ---
 You are helping write a git commit message. Follow conventional commits format:

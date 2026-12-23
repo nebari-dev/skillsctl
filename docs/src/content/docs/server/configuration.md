@@ -11,6 +11,8 @@ The SkillsCtl server is configured entirely through environment variables. There
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8080` | TCP port the server listens on |
+| `HEALTH_PORT` | none | Port on `127.0.0.1` that `skillsctl-server healthcheck` uses. It keeps answering when all connections on `PORT` are in use. The Helm chart sets it. |
+| `MAX_CONNECTIONS` | `512` | Number of connections that can be open at once on `PORT`. Others wait. `0` removes the limit. |
 | `DB_PATH` | `./skillsctl.db` | Path to the SQLite database file. Not used when `SKILLSCTL_DB_URL` is set. |
 | `DEV_MODE` | `false` | Set to "true" to run without authentication. Required when OIDC is not configured. |
 | `APP_VERSION` | `0.0.0` | Application version, used for seeding default skills. |
@@ -45,12 +47,14 @@ Switching an existing server from SQLite to PostgreSQL does not copy its skills.
 |----------|---------|-------------|
 | `LIMITS_MAX_PACKED_BYTES` | `5242880` (5 MB) | Maximum size of the tar.gz uploaded by `skillsctl publish`. |
 | `LIMITS_MAX_TOTAL_BYTES` | `20971520` (20 MB) | Maximum total uncompressed size of all files in a skill package. |
-| `LIMITS_MAX_FILES` | `100` | Maximum number of files in a skill package. |
+| `LIMITS_MAX_FILES` | `100` | Maximum number of files in a skill package. The number of directories has the same limit. |
 | `LIMITS_MAX_FILE_BYTES` | `1048576` (1 MB) | Maximum size of any single file in a skill package. |
 
 A skill uploaded as a single `SKILL.md` must fit in `LIMITS_MAX_FILE_BYTES`. The server also rejects any request that is too large to hold a valid upload. Setting `LIMITS_MAX_PACKED_BYTES` or `LIMITS_MAX_FILE_BYTES` to `0` removes that protection.
 
-The server re-validates every uploaded tarball against these limits and rejects packages that exceed them. It also rejects tarballs that are missing `SKILL.md` at the root, contain symlinks or hardlinks, use absolute paths, or include path components that traverse parent directories.
+The CLI has its own ceilings, and applies them when a server sets a higher limit or none: 50 MiB packed, 200 MiB in total, 1000 files, and 50 MiB for a single file. Skills above them cannot be published or installed with the CLI.
+
+The server re-validates every uploaded tarball against these limits and rejects packages that exceed them. It also rejects tarballs that are missing `SKILL.md` at the root, contain symlinks or hardlinks, use absolute paths, have a backslash in a path, or include path components that traverse parent directories.
 
 The current limits are published at `GET /limits` as JSON:
 
@@ -64,6 +68,16 @@ The current limits are published at `GET /limits` as JSON:
 ```
 
 This endpoint is unauthenticated and is used by the CLI to surface human-readable errors before uploading.
+
+## Connection limit
+
+The server keeps at most `MAX_CONNECTIONS` connections open, so that clients without a valid token cannot use up its memory. Further connections wait until one closes. An idle connection counts for up to two minutes after its last request. A connection that the server has closed counts until the client has received the whole response, for up to 30 seconds.
+
+Somebody can still open that many connections and keep other users out. If untrusted clients can reach the registry, put a proxy or ingress in front of it that limits connections and requests per client, and that reads the complete request headers before it connects to the server.
+
+## Request header size
+
+The server accepts about 32 KB of request headers in total and answers larger requests with `431 Request Header Fields Too Large`. The login token is sent in a header. If you see this error, the token is probably very large, for example because it lists hundreds of groups. Configure your OIDC provider to include fewer.
 
 ## GET /status
 

@@ -37,7 +37,7 @@ Everything in the directory is packaged except files and directories whose name 
 
 If your skill needs a hidden file, pass `--include-hidden`. It includes all of them.
 
-skillsctl 0.3.0 and earlier package hidden files without listing them.
+skillsctl 0.3.1 and earlier package hidden files without listing them.
 
 ## Examples
 
@@ -88,8 +88,17 @@ The skill has no frontmatter. Add a block with `name` and `description` at the t
 **Error: SKILL.md frontmatter name "X" must match the published name "Y"**
 Drop `--name`, or change the frontmatter `name`.
 
-**Error: packed size exceeds limit**
+**Error: too many files** or **too many directories**
+The skill has more files, or more directories, than the server's `MaxFiles` limit (default 100).
+
+**Error: tarball packed size X exceeds limit Y**
 The tar.gz exceeds the server's `MaxPackedBytes` limit (default 5 MB). Remove large files or split the skill into multiple skills.
+
+**Error: backslash in path**
+Rename the file. Windows treats a backslash as a path separator.
+
+**Error: archive is too large when unpacked**
+The unpacked archive, including its headers, is larger than the server's limits allow.
 
 **Error: file too large**
 An individual file in the directory exceeds the server's `MaxFileBytes` limit (default 1 MB).

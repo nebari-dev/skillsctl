@@ -158,7 +158,7 @@ func TestPublish_MetadataFromFrontmatter(t *testing.T) {
 			var errOut bytes.Buffer
 			root := cmd.NewRootCmd()
 			root.SetErr(&errOut)
-			root.SetArgs(append([]string{"publish", "--version", "1.0.0", "--dir", dir, "--api-url", ts.URL}, tt.args...))
+			root.SetArgs(append([]string{"publish", "--version", "1.0.0", "--dir", dir, "--api-url", ts.URL, "--credentials-path", filepath.Join(t.TempDir(), "credentials.json")}, tt.args...))
 			err := root.Execute()
 
 			if tt.wantErr != "" {

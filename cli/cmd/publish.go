@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
+	"strings"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -57,14 +57,11 @@ published, so each publish must use a new --version.`,
 				return err
 			}
 
-			client := getClientCtx(cmd.Context())
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 
-			limits, err := client.GetLimits(cmd.Context())
-			if err != nil {
-				limits = skillpkg.DefaultLimits()
-			}
-			if limits.MaxPackedBytes > 0 && int64(len(content)) > limits.MaxPackedBytes {
-				return fmt.Errorf("packed skill is %d bytes, server limit is %d", len(content), limits.MaxPackedBytes)
+			// Versions cannot be changed, so do not publish one that install refuses.
+			if err := skillpkg.Validate(content, registryLimits(cmd.Context(), client)); err != nil {
+				return fmt.Errorf("skill cannot be published: %w", err)
 			}
 
 			_, ver, err := client.PublishSkill(cmd.Context(), name, version, description, changelog, tags, content)
@@ -97,25 +94,23 @@ published, so each publish must use a new --version.`,
 }
 
 // reportFiles lists what is about to be uploaded, because it cannot be changed
-// afterwards. Names are quoted if they contain control characters.
+// afterwards.
 func reportFiles(w io.Writer, pkg *skillpkg.Package) {
-	fmt.Fprintf(w, "Packaging %d file(s):\n", len(pkg.Files))
-	for _, name := range pkg.Files {
-		fmt.Fprintf(w, "  %s\n", printable(name))
-	}
-	if len(pkg.Skipped) > 0 {
-		fmt.Fprintln(w, "Skipping hidden files (use --include-hidden to publish them):")
-		for _, name := range pkg.Skipped {
-			fmt.Fprintf(w, "  %s\n", printable(name))
+	list := func(names []string) {
+		for _, name := range names {
+			line := fileName(name)
+			if strings.HasSuffix(name, "/") {
+				line += "/"
+			}
+			fmt.Fprintf(w, "  %s\n", line)
 		}
 	}
-}
-
-func printable(name string) string {
-	if q := strconv.Quote(name); q != `"`+name+`"` {
-		return q
+	fmt.Fprintf(w, "Packaging %d file(s):\n", len(pkg.Files))
+	list(pkg.Files)
+	if len(pkg.Skipped) > 0 {
+		fmt.Fprintln(w, "Skipping hidden files (use --include-hidden to publish them):")
+		list(pkg.Skipped)
 	}
-	return name
 }
 
 // publishMetadata fills in the name and description that were not passed as

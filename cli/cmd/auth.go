@@ -94,6 +94,10 @@ func runAuthLogin(cmd *cobra.Command, _ []string) error {
 	}
 
 	// Save credentials
+	registry, err := auth.Origin(serverURL)
+	if err != nil {
+		return err
+	}
 	path := resolveCredentialsPath()
 	tok := &auth.CachedToken{
 		IDToken:       result.IDToken,
@@ -102,6 +106,7 @@ func runAuthLogin(cmd *cobra.Command, _ []string) error {
 		RefreshExpiry: result.RefreshExpiry,
 		TokenEndpoint: result.TokenEndpoint,
 		ClientID:      result.ClientID,
+		Registry:      registry,
 	}
 	if err := auth.SaveToken(path, tok); err != nil {
 		return fmt.Errorf("save credentials: %w", err)
@@ -127,6 +132,11 @@ func runAuthStatus(cmd *cobra.Command, _ []string) error {
 	email, _ := auth.DecodeJWTClaims(tok.IDToken)
 	fmt.Fprintf(cmd.OutOrStdout(), "Logged in as %s\n", email)
 	fmt.Fprintf(cmd.OutOrStdout(), "Token expires at %s\n", tok.Expiry.UTC().Format("2006-01-02 15:04:05 UTC"))
+	if tok.Registry == "" {
+		fmt.Fprintln(cmd.OutOrStdout(), "This login does not record which registry it is for, so it is no longer used. Run 'skillsctl auth login' to log in again.")
+	} else {
+		fmt.Fprintf(cmd.OutOrStdout(), "Registry: %s\n", tok.Registry)
+	}
 	return nil
 }
 

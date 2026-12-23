@@ -23,7 +23,8 @@ var ErrRefreshFailed = errors.New("refresh token grant failed")
 // the OAuth 2.0 refresh_token grant (RFC 6749 §6). On success, returns a new
 // CachedToken with refreshed fields - if the provider returns a rotated
 // refresh token (Keycloak does by default), the new value is used. Endpoint,
-// ClientID, and a never-rotated refresh expiry are preserved from the input.
+// ClientID, Registry, and a never-rotated refresh expiry are preserved from the
+// input.
 //
 // Returns ErrRefreshFailed if the token endpoint rejects the grant.
 func RefreshIDToken(ctx context.Context, tok *CachedToken) (*CachedToken, error) {
@@ -86,6 +87,7 @@ func RefreshIDToken(ctx context.Context, tok *CachedToken) (*CachedToken, error)
 		RefreshExpiry: newRefreshExpiry,
 		TokenEndpoint: tok.TokenEndpoint,
 		ClientID:      tok.ClientID,
+		Registry:      tok.Registry,
 	}, nil
 }
 
@@ -105,7 +107,13 @@ func LoadAndRefresh(ctx context.Context, path string) (*CachedToken, error) {
 	if tok == nil {
 		return nil, nil
 	}
+	return RefreshIfNeeded(ctx, path, tok)
+}
 
+// RefreshIfNeeded is LoadAndRefresh for a token that was already loaded from
+// path. Callers that check the token first must use it, because the file can
+// change between two reads.
+func RefreshIfNeeded(ctx context.Context, path string, tok *CachedToken) (*CachedToken, error) {
 	if time.Until(tok.Expiry) > refreshSkew {
 		return tok, nil
 	}

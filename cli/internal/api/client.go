@@ -10,13 +10,15 @@ import (
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 	"github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1/skillsctlv1connect"
 
+	"github.com/nebari-dev/skillsctl/cli/internal/auth"
 	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 // ClientOption configures the API client.
 type ClientOption func(*Client)
 
-// WithToken sets the Bearer token for all requests.
+// WithToken sets the Bearer token for all requests. It is only sent to the
+// origin of the client's base URL.
 func WithToken(token string) ClientOption {
 	return func(c *Client) {
 		c.token = token
@@ -26,6 +28,7 @@ func WithToken(token string) ClientOption {
 // Client is the skillsctl API client.
 type Client struct {
 	registry skillsctlv1connect.RegistryServiceClient
+	content  skillsctlv1connect.RegistryServiceClient // only for GetSkillContent
 	token    string
 	baseURL  string
 }
@@ -37,26 +40,46 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 		opt(c)
 	}
 
-	httpClient := http.DefaultClient
+	transport := http.DefaultTransport
 	if c.token != "" {
-		httpClient = &http.Client{
-			Transport: &tokenRoundTripper{
-				base:  http.DefaultTransport,
-				token: c.token,
-			},
+		transport = &tokenRoundTripper{
+			base:    http.DefaultTransport,
+			token:   c.token,
+			baseURL: baseURL,
 		}
 	}
 
-	c.registry = skillsctlv1connect.NewRegistryServiceClient(httpClient, baseURL)
+	newRegistry := func(content bool) skillsctlv1connect.RegistryServiceClient {
+		httpClient := &http.Client{Transport: limitedTransport{base: transport, content: content}}
+		// Without this option, connect decompresses the body after its size was
+		// limited. net/http still handles gzip, before that.
+		return skillsctlv1connect.NewRegistryServiceClient(httpClient, baseURL, connect.WithAcceptCompression("gzip", nil, nil))
+	}
+	c.registry = newRegistry(false)
+	c.content = newRegistry(true)
 	return c
 }
 
 type tokenRoundTripper struct {
-	base  http.RoundTripper
-	token string
+	base    http.RoundTripper
+	token   string
+	baseURL string
 }
 
+// RoundTrip also runs for every redirect the client follows. Adding the header
+// here bypasses net/http's own rule of dropping it when the host changes, so the
+// destination has to be checked each time.
 func (t *tokenRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	origin, err := auth.Origin(t.baseURL)
+	if err == nil {
+		err = auth.CheckTokenDestination(origin, req.URL)
+	}
+	if err != nil {
+		if req.Body != nil {
+			_ = req.Body.Close() // RoundTrip must close the body, even on errors
+		}
+		return nil, err
+	}
 	req = req.Clone(req.Context())
 	req.Header.Set("Authorization", "Bearer "+t.token)
 	return t.base.RoundTrip(req)
@@ -93,7 +116,7 @@ var ErrDigestMismatch = errors.New("digest mismatch")
 // against the digest the server reports, which catches corruption but not a
 // server that lies about both.
 func (c *Client) GetSkillContent(ctx context.Context, name, version, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
-	resp, err := c.registry.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
+	resp, err := c.content.GetSkillContent(ctx, connect.NewRequest(&skillsctlv1.GetSkillContentRequest{
 		Name:    name,
 		Version: version,
 		Digest:  digest,

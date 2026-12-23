@@ -3,6 +3,8 @@ package registry
 import (
 	"fmt"
 	"regexp"
+	"strings"
+	"unicode"
 
 	"golang.org/x/mod/semver"
 )
@@ -88,4 +90,9 @@ func validatePublishRequest(name, version, description string, tags []string, co
 		return fmt.Errorf("content is required")
 	}
 	return nil
+}
+
+// isControl reports control characters other than those that lay out text.
+func isControl(r rune) bool {
+	return unicode.IsControl(r) && !strings.ContainsRune("\n\r\t", r)
 }

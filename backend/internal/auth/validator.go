@@ -2,7 +2,11 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"net/http"
+	"strings"
+	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
 )
@@ -22,9 +26,15 @@ type Validator struct {
 
 var _ TokenValidator = (*Validator)(nil)
 
+// providerTimeout limits each request to the OIDC provider.
+var providerTimeout = 10 * time.Second // shortened in tests
+
 // NewValidator creates a Validator by fetching the OIDC discovery document
 // from cfg.IssuerURL. Fails fast if the provider is unreachable.
 func NewValidator(ctx context.Context, cfg Config) (*Validator, error) {
+	// The provider keeps this client to fetch signing keys. Without a timeout, a
+	// provider that stops answering holds every request with an unknown key.
+	ctx = oidc.ClientContext(ctx, &http.Client{Timeout: providerTimeout})
 	provider, err := oidc.NewProvider(ctx, cfg.IssuerURL)
 	if err != nil {
 		return nil, fmt.Errorf("oidc discovery %s: %w", cfg.IssuerURL, err)
@@ -35,8 +45,28 @@ func NewValidator(ctx context.Context, cfg Config) (*Validator, error) {
 	return &Validator{verifier: verifier, cfg: cfg}, nil
 }
 
+// maxTokenHeaderBytes limits the encoded JWT header. Real ones are a few
+// hundred bytes: an algorithm, a key ID, and sometimes a certificate hash.
+const maxTokenHeaderBytes = 1 << 10
+
+// checkTokenHeader runs before the token is parsed. The verifier decodes the
+// header JSON before it checks the signature, and hostile JSON takes up to a
+// hundred times its size in memory. The JSON form of a JWS, which starts with
+// a brace, is refused because its header is not in the first segment.
+func checkTokenHeader(rawToken string) error {
+	header, _, ok := strings.Cut(rawToken, ".")
+	if !ok || len(header) > maxTokenHeaderBytes || strings.Contains(header, "{") {
+		return errors.New("token header is missing or too large")
+	}
+	return nil
+}
+
 // Validate verifies the token signature, expiry, and audience, then extracts claims.
 func (v *Validator) Validate(ctx context.Context, rawToken string) (*Claims, error) {
+	if err := checkTokenHeader(rawToken); err != nil {
+		return nil, err
+	}
+
 	idToken, err := v.verifier.Verify(ctx, rawToken)
 	if err != nil {
 		return nil, fmt.Errorf("verify token: %w", err)

@@ -6,7 +6,7 @@ This guide walks you through running a local SkillsCtl registry server and conne
 
 ## Prerequisites
 
-- Go 1.21 or later (to run the server from source)
+- Go 1.27.5 or later, or Go 1.21 or later with `GOTOOLCHAIN=auto` (to run the server from source)
 - SkillsCtl CLI [installed](/getting-started/installation/)
 
 ## Start a local server

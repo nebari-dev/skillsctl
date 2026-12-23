@@ -62,7 +62,7 @@ This prompts for:
 For registries that require authentication:
 
 1. Check auth status first: `skillsctl auth status`
-2. If expired or not logged in, ask the user: "Want me to run the login for you? I'll open the browser so you can authenticate."
+2. If expired, not logged in, no longer used, or logged in to a different registry, ask the user: "Want me to run the login for you? I'll open the browser so you can authenticate."
 3. If they agree, run `skillsctl auth login`, extract the URL from the output, and open it in the browser:
    ```bash
    xdg-open <url>   # Linux
@@ -105,7 +105,7 @@ Show details for a specific skill:
 ```bash
 skillsctl explore show <name>
 
-# Include the full skill content
+# List every file and print the content of SKILL.md
 skillsctl explore show <name> --verbose
 ```
 
@@ -192,7 +192,7 @@ description: What the skill does and when to use it
 ---
 ```
 
-`--name` and `--description` default to the frontmatter values (skillsctl 0.2.4 and earlier require both flags). The server rejects a skill without both fields, or whose frontmatter name differs from the published name. If a skill has no frontmatter, propose a name and description to the user and add them to `SKILL.md` before publishing. Subdirectories are packaged and preserved during install. Files and directories whose name starts with a dot are skipped unless you pass `--include-hidden`; skillsctl 0.3.0 and earlier upload them, so check for `.env` and `.git` first. Read the list of packaged files that `publish` prints, and tell the user if it contains anything private. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
+`--name` and `--description` default to the frontmatter values (skillsctl 0.2.4 and earlier require both flags). The server rejects a skill without both fields, or whose frontmatter name differs from the published name. If a skill has no frontmatter, propose a name and description to the user and add them to `SKILL.md` before publishing. Subdirectories are packaged and preserved during install. Files and directories whose name starts with a dot are skipped unless you pass `--include-hidden`; skillsctl 0.3.1 and earlier upload them, so check for `.env` and `.git` first. Read the list of packaged files that `publish` prints, and tell the user if it contains anything private. The server enforces configurable upload limits (tarball size, file count, per-file size) - check `GET /limits` on the server to see the current values. Skill names are lowercase alphanumeric with hyphens (2-64 chars). Versions must be valid semver.
 
 Publishing a version is permanent - you cannot overwrite an existing version. Publish a new version instead.
 
