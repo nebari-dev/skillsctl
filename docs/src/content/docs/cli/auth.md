@@ -18,7 +18,7 @@ skillsctl auth logout
 |------------|-------------|
 | `login` | Authenticate and cache credentials |
 | `status` | Check current authentication state |
-| `logout` | Delete cached credentials |
+| `logout` | Delete cached credentials and revoke the refresh token |
 
 ## login
 
@@ -70,15 +70,23 @@ Not logged in.
 
 ## logout
 
-Deletes the credentials file. The next command that requires authentication will prompt you to log in again.
+Deletes the credentials file, and asks the OIDC provider to revoke the refresh token so that a copy of it stops working. Commands that require authentication then fail until you log in again.
+
+An ID token that was already issued can't be revoked. A copy of it works until it expires, usually within minutes or hours.
 
 ```bash
 skillsctl auth logout
 ```
 
 ```
-Logged out.
+Logged out
 ```
+
+If the refresh token can't be revoked, the command prints a warning and still logs you out on this machine. This happens when:
+
+- The provider can't be reached or refuses the request. An administrator can end the session at the provider instead.
+- The provider has no revocation endpoint, or has it on another host than the issuer.
+- You logged in with 0.3.2 or older, which didn't save the endpoint. If you still need the token revoked, an administrator has to end the session.
 
 ## Credentials file
 

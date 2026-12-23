@@ -102,11 +102,16 @@ func TestRefreshIDToken_Success(t *testing.T) {
 		RefreshToken:  "old-refresh",
 		TokenEndpoint: srv.URL,
 		ClientID:      "device-client",
+
+		RevocationEndpoint: srv.URL + "/revoke",
 	}
 
 	got, err := auth.RefreshIDToken(context.Background(), in)
 	if err != nil {
 		t.Fatalf("RefreshIDToken: %v", err)
+	}
+	if got.RevocationEndpoint != in.RevocationEndpoint {
+		t.Errorf("RevocationEndpoint = %q, want %q", got.RevocationEndpoint, in.RevocationEndpoint)
 	}
 	if got.IDToken != newIDToken {
 		t.Errorf("IDToken = %q, want %q", got.IDToken, newIDToken)

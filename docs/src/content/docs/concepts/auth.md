@@ -71,11 +71,13 @@ Check token status:
 skillsctl auth status
 ```
 
-Log out (deletes the credentials file):
+Log out:
 
 ```bash
 skillsctl auth logout
 ```
+
+This deletes the credentials file and asks the OIDC provider to [revoke the refresh token](/cli/auth/#logout).
 
 ## Ownership and identity
 

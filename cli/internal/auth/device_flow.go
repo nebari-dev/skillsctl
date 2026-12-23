@@ -59,19 +59,21 @@ type DeviceFlowPending struct {
 	DeviceCode              string
 	TokenEndpoint           string
 	ClientID                string
+	RevocationEndpoint      string // empty if the provider has none
 	Interval                time.Duration
 	ExpiresAt               time.Time
 }
 
 // DeviceFlowResult holds the result of a completed device flow.
 type DeviceFlowResult struct {
-	IDToken       string
-	Email         string
-	Expiry        time.Time
-	RefreshToken  string
-	RefreshExpiry time.Time
-	TokenEndpoint string
-	ClientID      string
+	IDToken            string
+	Email              string
+	Expiry             time.Time
+	RefreshToken       string
+	RefreshExpiry      time.Time
+	TokenEndpoint      string
+	ClientID           string
+	RevocationEndpoint string // empty if the provider has none
 }
 
 type authConfigResponse struct {
@@ -84,6 +86,7 @@ type authConfigResponse struct {
 type oidcDiscovery struct {
 	DeviceAuthEndpoint string `json:"device_authorization_endpoint"`
 	TokenEndpoint      string `json:"token_endpoint"`
+	RevocationEndpoint string `json:"revocation_endpoint"`
 }
 
 type deviceAuthResponse struct {
@@ -138,6 +141,11 @@ func StartDeviceFlow(ctx context.Context, serverURL string) (*DeviceFlowPending,
 	if err := validateEndpointOrigin(discovery.TokenEndpoint, authCfg.IssuerURL); err != nil {
 		return nil, fmt.Errorf("token endpoint: %w", err)
 	}
+	// Logging in works without this one, so only leave it out.
+	revocationEndpoint := discovery.RevocationEndpoint
+	if validateEndpointOrigin(revocationEndpoint, authCfg.IssuerURL) != nil {
+		revocationEndpoint = ""
+	}
 
 	// Use the device flow client ID if available, otherwise fall back to the
 	// regular client ID (for servers that don't provision a separate device client).
@@ -168,6 +176,7 @@ func StartDeviceFlow(ctx context.Context, serverURL string) (*DeviceFlowPending,
 		DeviceCode:              deviceAuth.DeviceCode,
 		TokenEndpoint:           discovery.TokenEndpoint,
 		ClientID:                deviceClientID,
+		RevocationEndpoint:      revocationEndpoint,
 		Interval:                interval,
 		ExpiresAt:               time.Now().Add(expiresIn),
 	}, nil
@@ -221,13 +230,14 @@ func PollForToken(ctx context.Context, pending *DeviceFlowPending, pollInterval 
 			refreshExpiry = time.Now().Add(time.Duration(tok.RefreshExpiresIn) * time.Second)
 		}
 		return &DeviceFlowResult{
-			IDToken:       tok.IDToken,
-			Email:         email,
-			Expiry:        exp,
-			RefreshToken:  tok.RefreshToken,
-			RefreshExpiry: refreshExpiry,
-			TokenEndpoint: pending.TokenEndpoint,
-			ClientID:      pending.ClientID,
+			IDToken:            tok.IDToken,
+			Email:              email,
+			Expiry:             exp,
+			RefreshToken:       tok.RefreshToken,
+			RefreshExpiry:      refreshExpiry,
+			TokenEndpoint:      pending.TokenEndpoint,
+			ClientID:           pending.ClientID,
+			RevocationEndpoint: pending.RevocationEndpoint,
 		}, nil
 	}
 }
