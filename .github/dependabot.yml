@@ -9,16 +9,3 @@ updates:
       actions:
         # Major versions come as separate PRs: CI does not run release.yml.
         update-types: [minor, patch]
-  # Release binaries use the go directive in go.mod, which Dependabot does not
-  # update: change it whenever the Dockerfile moves, patch releases included.
-  - package-ecosystem: gomod
-    directory: /
-    schedule:
-      interval: weekly
-    groups:
-      go:
-        update-types: [minor, patch]
-  - package-ecosystem: docker
-    directory: /backend
-    schedule:
-      interval: weekly
