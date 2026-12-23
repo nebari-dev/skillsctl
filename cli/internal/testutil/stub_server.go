@@ -77,6 +77,9 @@ func (s *StubRegistryService) UnpublishSkill(_ context.Context, req *connect.Req
 	if s.UnpublishErr != nil {
 		return nil, s.UnpublishErr
 	}
+	if req.Msg.AllVersions {
+		return connect.NewResponse(&skillsctlv1.UnpublishSkillResponse{Unpublished: s.Versions}), nil
+	}
 	return connect.NewResponse(&skillsctlv1.UnpublishSkillResponse{
 		Unpublished: []*skillsctlv1.SkillVersion{{Version: req.Msg.Version, UnpublishReason: req.Msg.Reason}},
 	}), nil

@@ -47,7 +47,7 @@ func TestUnpublishAuthorization(t *testing.T) {
 				ts := httptest.NewServer(srv.Handler())
 				defer ts.Close()
 
-				req := connect.NewRequest(&skillsctlv1.UnpublishSkillRequest{Name: tt.skill, Version: version})
+				req := connect.NewRequest(&skillsctlv1.UnpublishSkillRequest{Name: tt.skill, Version: version, AllVersions: version == ""})
 				req.Header().Set("Authorization", "Bearer token")
 				_, err := skillsctlv1connect.NewRegistryServiceClient(http.DefaultClient, ts.URL).UnpublishSkill(ctx, req)
 				if tt.wantCode == 0 && err != nil {
@@ -59,6 +59,19 @@ func TestUnpublishAuthorization(t *testing.T) {
 				_, _, contentErr := repo.GetSkillContent(ctx, tt.skill, "1.0.0", "")
 				if (contentErr == nil) != (tt.wantCode != 0) {
 					t.Errorf("content error = %v", contentErr)
+				}
+
+				// Being an admin gives no right to publish to the skill.
+				if tt.claims.Subject == "ann" {
+					return
+				}
+				publish := connect.NewRequest(&skillsctlv1.PublishSkillRequest{
+					Name: tt.skill, Version: "2.0.0", Description: "d", Content: []byte("---\nname: " + tt.skill + "\ndescription: d\n---\n"),
+				})
+				publish.Header().Set("Authorization", "Bearer token")
+				_, err = skillsctlv1connect.NewRegistryServiceClient(http.DefaultClient, ts.URL).PublishSkill(ctx, publish)
+				if connect.CodeOf(err) != denied {
+					t.Errorf("publish: error = %v, want %v", err, denied)
 				}
 			})
 		}

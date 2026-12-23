@@ -64,8 +64,13 @@ secret.`,
 				}
 			}
 
-			if _, err := client.UnpublishSkill(cmd.Context(), name, version, reason); err != nil {
+			unpublished, err := client.UnpublishSkill(cmd.Context(), name, version, reason)
+			if err != nil {
 				return mapUnpublishError(err, name, version)
+			}
+			if version == "" {
+				// This can be more than the list above, if someone just published.
+				target += ": " + versionNames(unpublished)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Unpublished %s.\n", target)
 			fmt.Fprintln(cmd.ErrOrStderr(), "Installed copies and database backups still have the content. If it contained a secret, replace the secret.")
@@ -88,12 +93,16 @@ func listVersions(cmd *cobra.Command, client *api.Client, name string) error {
 	if len(left) == 0 {
 		return describeUnpublished(name, &skillsctlv1.Unpublished{})
 	}
-	versions := make([]string, len(left))
-	for i, v := range left {
-		versions[i] = oneLine(v.Version)
-	}
-	fmt.Fprintf(cmd.ErrOrStderr(), "This unpublishes every version of %s: %s\n", name, strings.Join(versions, ", "))
+	fmt.Fprintf(cmd.ErrOrStderr(), "This unpublishes every version of %s: %s\n", name, versionNames(left))
 	return nil
+}
+
+func versionNames(versions []*skillsctlv1.SkillVersion) string {
+	names := make([]string, len(versions))
+	for i, v := range versions {
+		names[i] = oneLine(v.Version)
+	}
+	return strings.Join(names, ", ")
 }
 
 // confirm returns an error unless the user answers yes.

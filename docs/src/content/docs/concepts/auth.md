@@ -87,6 +87,8 @@ Admins can [unpublish](/cli/unpublish/) any skill, including the built-in `skill
 
 A user is an admin if the group in `OIDC_ADMIN_GROUP` (default: `skillsctl-admins`) is in the token claim named by `OIDC_GROUPS_CLAIM` (default: `groups`). The names must match exactly. Keycloak can put the full path of a group in the token, such as `/skillsctl-admins`, and then the setting needs the slash too.
 
+The claim must be a list, and it must be in the ID token of the client that the CLI logs in with: `OIDC_DEVICE_CLIENT_ID`, or `OIDC_CLIENT_ID` if that is not set. The CLI only asks for the scopes `openid email profile`, so configure the provider to add the groups without a separate scope. If the claim is missing, admins get "permission denied".
+
 Set `OIDC_ADMIN_GROUP` to an empty value to have no admins. Up to 0.3.2 the group had no abilities, so check who is in it before you upgrade.
 
 ## Dev mode

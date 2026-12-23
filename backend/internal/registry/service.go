@@ -184,7 +184,7 @@ func (s *Service) UnpublishSkill(ctx context.Context, req *connect.Request[skill
 	}
 
 	msg := req.Msg
-	if err := validateUnpublishRequest(msg.Name, msg.Version, msg.Reason); err != nil {
+	if err := validateUnpublishRequest(msg.Name, msg.Version, msg.AllVersions, msg.Reason); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 

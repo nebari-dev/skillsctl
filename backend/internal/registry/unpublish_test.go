@@ -79,6 +79,7 @@ func TestUnpublishSkill(t *testing.T) {
 		name                  string
 		claims                *auth.Claims
 		skill, version        string
+		all                   bool
 		reason                string
 		wantBy                string
 		wantCode              connect.Code
@@ -92,7 +93,9 @@ func TestUnpublishSkill(t *testing.T) {
 		{name: "reason too long", claims: ann, skill: "demo", version: "1.1.0", reason: strings.Repeat("a", 501), wantCode: connect.CodeInvalidArgument},
 		{name: "escape sequence in the reason", claims: ann, skill: "demo", version: "1.1.0", reason: "\x1b[2J", wantCode: connect.CodeInvalidArgument},
 		{name: "NUL in the reason", claims: ann, skill: "demo", version: "1.1.0", reason: "a\x00b", wantCode: connect.CodeInvalidArgument},
-		{name: "every version", claims: ann, skill: "demo", reason: "gone", wantBy: "ann@example.com", wantVersions: "1.0.0 1.1.0"},
+		{name: "every version", claims: ann, skill: "demo", all: true, reason: "gone", wantBy: "ann@example.com", wantVersions: "1.0.0 1.1.0"},
+		{name: "neither a version nor all", claims: ann, skill: "demo", wantCode: connect.CodeInvalidArgument},
+		{name: "both a version and all", claims: ann, skill: "demo", version: "1.1.0", all: true, wantCode: connect.CodeInvalidArgument},
 		{name: "invalid version", claims: ann, skill: "demo", version: "1", wantCode: connect.CodeInvalidArgument},
 		{name: "invalid name", claims: ann, skill: "../demo", version: "1.1.0", wantCode: connect.CodeInvalidArgument},
 		{name: "another user", claims: &auth.Claims{Subject: "bob-id", Email: "ann@example.com"}, skill: "demo", version: "1.1.0", wantCode: connect.CodePermissionDenied},
@@ -105,7 +108,7 @@ func TestUnpublishSkill(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc := newDemo(t)
 			resp, err := svc.UnpublishSkill(as(tt.claims), connect.NewRequest(&skillsctlv1.UnpublishSkillRequest{
-				Name: tt.skill, Version: tt.version, Reason: tt.reason,
+				Name: tt.skill, Version: tt.version, AllVersions: tt.all, Reason: tt.reason,
 			}))
 			wantLatest := "1.1.0"
 			if tt.wantCode != 0 {
