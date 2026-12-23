@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # vulncheck finds problems published since the last push
 
 jobs:
   test:
@@ -44,7 +46,17 @@ jobs:
           cache: true
       - uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.11.3
+          version: v2.16.0
+
+  vulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   chart:
     runs-on: ubuntu-latest
@@ -73,6 +85,7 @@ jobs:
           cache: true
       - run: CGO_ENABLED=0 go build -o skillsctl ./cli
       - run: CGO_ENABLED=0 go build -o skillsctl-server ./backend/cmd/server
+      - run: docker build -f backend/Dockerfile .
 
   e2e:
     name: E2E Tests

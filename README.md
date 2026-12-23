@@ -72,7 +72,7 @@ Use the CLI:
 
 ### Prerequisites
 
-- Go 1.25+
+- Go 1.27.5 or later
 - [buf](https://buf.build/docs/installation) (protobuf tooling)
 - [golangci-lint](https://golangci-lint.run/welcome/install/)
 

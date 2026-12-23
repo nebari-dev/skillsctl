@@ -1,6 +1,6 @@
 module github.com/nebari-dev/skillsctl
 
-go 1.25.8
+go 1.27.5
 
 require (
 	connectrpc.com/connect v1.19.1
