@@ -84,8 +84,9 @@ Flags:
 | `--description` | no | Short description shown in `explore`. Defaults to the frontmatter `description` |
 | `--tag` | no | Tag for filtering (repeatable) |
 | `--changelog` | no | Release notes for this version |
+| `--include-hidden` | no | Also package files and directories whose name starts with a dot |
 
-The directory is packaged into a deterministic tar.gz before upload. The server enforces configurable upload limits (total size, file count, per-file size); `GET /limits` returns the current values.
+Hidden files such as `.env` and `.git` are left out by default, and `publish` lists what it packaged. The directory is packaged into a deterministic tar.gz before upload. The server enforces configurable upload limits (total size, file count, per-file size); `GET /limits` returns the current values.
 
 On success:
 

@@ -9,22 +9,45 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 )
 
-// Pack walks dir and produces a deterministic gzip-compressed tar archive.
+// Package is a packed skill directory.
+type Package struct {
+	Content []byte // gzip-compressed tar archive
+	// Files and Skipped are slash-separated paths relative to the directory.
+	// Directories have a trailing slash. Files lists only the packed directories
+	// that hold nothing else, and Skipped lists a skipped directory once.
+	Files, Skipped []string
+}
+
+// Pack packs dir without its hidden files. See PackDir.
+func Pack(dir string) ([]byte, error) {
+	pkg, err := PackDir(dir, false)
+	if err != nil {
+		return nil, err
+	}
+	return pkg.Content, nil
+}
+
+// PackDir walks dir and produces a deterministic gzip-compressed tar archive.
 // Output is byte-identical for the same contents and executable bits. Windows
 // reports no executable bits, so scripts packed there give a different archive:
 // entries are sorted by tar name, mtime is zeroed, uid/gid are zeroed,
 // uname/gname are empty, and modes are normalized (dirs 0755, files 0755 if
 // their owner can execute them and 0644 otherwise).
 //
-// Pack rejects symlinks and any entry whose relative path escapes dir.
+// Files and directories whose name starts with a dot are left out unless
+// includeHidden is set, because they often hold secrets (.env) or a whole
+// repository (.git), and a published version cannot be changed.
+//
+// PackDir rejects symlinks and any entry whose relative path escapes dir.
 // SKILL.md must exist at the root.
-func Pack(dir string) ([]byte, error) {
+func PackDir(dir string, includeHidden bool) (*Package, error) {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("abs: %w", err)
@@ -43,6 +66,7 @@ func Pack(dir string) ([]byte, error) {
 		info fs.FileInfo
 	}
 	var entries []entry
+	pkg := &Package{}
 	err = filepath.WalkDir(abs, func(p string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -57,6 +81,14 @@ func Pack(dir string) ([]byte, error) {
 		rel = filepath.ToSlash(rel)
 		if strings.HasPrefix(rel, "../") || rel == ".." {
 			return fmt.Errorf("path %q escapes source dir", rel)
+		}
+		if !includeHidden && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				pkg.Skipped = append(pkg.Skipped, rel+"/")
+				return filepath.SkipDir
+			}
+			pkg.Skipped = append(pkg.Skipped, rel)
+			return nil
 		}
 		fi, err := d.Info()
 		if err != nil {
@@ -97,6 +129,11 @@ func Pack(dir string) ([]byte, error) {
 	gw.Name = ""
 	tw := tar.NewWriter(gw)
 
+	holdsOthers := map[string]bool{}
+	for _, e := range entries {
+		holdsOthers[path.Dir(e.rel)] = true
+	}
+
 	for _, e := range entries {
 		hdr := &tar.Header{
 			Name:    e.rel,
@@ -111,6 +148,9 @@ func Pack(dir string) ([]byte, error) {
 			hdr.Typeflag = tar.TypeDir
 			hdr.Name = e.rel + "/"
 			hdr.Mode = 0o755
+			if !holdsOthers[e.rel] {
+				pkg.Files = append(pkg.Files, hdr.Name)
+			}
 		} else {
 			hdr.Typeflag = tar.TypeReg
 			hdr.Mode = 0o644
@@ -135,6 +175,7 @@ func Pack(dir string) ([]byte, error) {
 				return nil, fmt.Errorf("copy %q: %w", e.rel, err)
 			}
 			_ = f.Close()
+			pkg.Files = append(pkg.Files, e.rel)
 		}
 	}
 	if err := tw.Close(); err != nil {
@@ -143,7 +184,8 @@ func Pack(dir string) ([]byte, error) {
 	if err := gw.Close(); err != nil {
 		return nil, fmt.Errorf("gzip close: %w", err)
 	}
-	return buf.Bytes(), nil
+	pkg.Content = buf.Bytes()
+	return pkg, nil
 }
 
 // ownerExec is the only permission bit a package carries, as in git.

@@ -8,7 +8,8 @@ Upload a skill directory to the registry. Requires authentication unless the ser
 
 ```
 skillsctl publish --dir PATH --version VERSION \
-  [--name NAME] [--description DESC] [--tag TAG ...] [--changelog TEXT]
+  [--name NAME] [--description DESC] [--tag TAG ...] [--changelog TEXT] \
+  [--include-hidden]
 ```
 
 ## Flags
@@ -28,6 +29,15 @@ skillsctl publish --dir PATH --version VERSION \
 | `--description DESC` | Description shown in `explore`. Defaults to the `description` in the SKILL.md frontmatter. A different value prints a warning, because agents read the frontmatter. |
 | `--tag TAG` | Tag to apply to the skill. Can be repeated to add multiple tags. |
 | `--changelog TEXT` | Release notes for this version. |
+| `--include-hidden` | Also package files and directories whose name starts with a dot. |
+
+## Which files are published
+
+Everything in the directory is packaged except files and directories whose name starts with a dot, such as `.env` and `.git`. Before uploading, `publish` lists the files it packaged and the ones it skipped. Check the list for secrets: anyone who can read the registry can download them, and a published version cannot be changed.
+
+If your skill needs a hidden file, pass `--include-hidden`. It includes all of them.
+
+skillsctl 0.3.1 and earlier package hidden files without listing them.
 
 ## Examples
 
