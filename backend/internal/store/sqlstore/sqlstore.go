@@ -25,9 +25,20 @@ import (
 
 // Dialect holds the differences between database engines.
 type Dialect struct {
+	// SkillsTable and VersionsTable are the table names as they appear in
+	// queries, quoted and schema-qualified if the engine needs it.
+	SkillsTable, VersionsTable string
 	// Now is an SQL expression for the current time, in the form the engine's
 	// timestamp columns store.
 	Now string
+	// LockRow is appended to a SELECT to lock the row until the transaction
+	// ends. Leave it empty if the engine allows only one writer.
+	LockRow string
+	// Isolation is the level publishing runs at. LockRow only works at read
+	// committed, where a statement sees what was committed while it waited.
+	Isolation sql.IsolationLevel
+	// Rebind converts ? parameters to the engine's own syntax. Nil keeps them.
+	Rebind func(query string) string
 	// AnyTag returns a condition that is true when the tags column contains any
 	// of the values bound to the given comma-separated placeholders.
 	AnyTag func(placeholders string) string
@@ -40,13 +51,29 @@ type Dialect struct {
 type Repository struct {
 	db      *sql.DB
 	dialect Dialect
+	names   *strings.Replacer
 }
 
 var _ store.Repository = (*Repository)(nil)
 
 // New creates a repository on a database whose migrations have already run.
 func New(db *sql.DB, dialect Dialect) *Repository {
-	return &Repository{db: db, dialect: dialect}
+	return &Repository{db: db, dialect: dialect, names: strings.NewReplacer(
+		"{skills}", dialect.SkillsTable,
+		"{versions}", dialect.VersionsTable,
+		"{now}", dialect.Now,
+		"{lock}", dialect.LockRow,
+	)}
+}
+
+// sql turns a query template into the engine's SQL. The {names} come from the
+// Dialect. Everything that varies per request must be a ? parameter.
+func (r *Repository) sql(template string) string {
+	query := r.names.Replace(template)
+	if r.dialect.Rebind != nil {
+		query = r.dialect.Rebind(query)
+	}
+	return query
 }
 
 // Close closes the underlying database.
@@ -60,7 +87,7 @@ func (r *Repository) ListSkills(ctx context.Context, tags []string, sourceFilter
 		return nil, "", store.ErrPaginationNotSupported
 	}
 
-	query := `SELECT name, description, owner, tags, latest_version, install_count, created_at, updated_at, source, marketplace_id, upstream_url FROM skills`
+	query := `SELECT name, description, owner, tags, latest_version, install_count, created_at, updated_at, source, marketplace_id, upstream_url FROM {skills}`
 	var conditions []string
 	var args []any
 
@@ -96,7 +123,7 @@ func (r *Repository) ListSkills(ctx context.Context, tags []string, sourceFilter
 	query += " LIMIT ?"
 	args = append(args, pageSize)
 
-	rows, err := r.db.QueryContext(ctx, query, args...)
+	rows, err := r.db.QueryContext(ctx, r.sql(query), args...)
 	if err != nil {
 		return nil, "", fmt.Errorf("list skills: %w", err)
 	}
@@ -118,7 +145,7 @@ func (r *Repository) ListSkills(ctx context.Context, tags []string, sourceFilter
 
 func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT name, description, owner, tags, latest_version, install_count, created_at, updated_at, source, marketplace_id, upstream_url FROM skills WHERE name = ?`,
+		r.sql(`SELECT name, description, owner, tags, latest_version, install_count, created_at, updated_at, source, marketplace_id, upstream_url FROM {skills} WHERE name = ?`),
 		name,
 	)
 	skill, err := scanSkillFields(row)
@@ -130,7 +157,7 @@ func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Sk
 	}
 
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft FROM skill_versions WHERE skill_name = ? ORDER BY published_at DESC`,
+		r.sql(`SELECT version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft FROM {versions} WHERE skill_name = ? ORDER BY published_at DESC`),
 		name,
 	)
 	if err != nil {
@@ -154,34 +181,36 @@ func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Sk
 }
 
 func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error {
-	tx, err := r.db.BeginTx(ctx, nil)
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: r.dialect.Isolation})
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer tx.Rollback() //nolint:errcheck
 
-	// Check if skill exists.
-	var existingOwner string
-	var existingLatest string
-	err = tx.QueryRowContext(ctx, "SELECT owner, latest_version FROM skills WHERE name = ?", skill.Name).Scan(&existingOwner, &existingLatest)
+	// Lock the skill so that concurrent publishes see each other's result.
+	var existingOwner, existingLatest string
+	lockSkill := func() error {
+		return tx.QueryRowContext(ctx,
+			r.sql(`SELECT owner, latest_version FROM {skills} WHERE name = ?{lock}`),
+			skill.Name,
+		).Scan(&existingOwner, &existingLatest)
+	}
 
+	created := false
+	err = lockSkill()
 	if errors.Is(err, sql.ErrNoRows) {
 		// First publish - create skill.
-		tagsJSON, jsonErr := json.Marshal(skill.Tags)
-		if jsonErr != nil {
-			return fmt.Errorf("marshal tags: %w", jsonErr)
+		created, err = r.insertSkill(ctx, tx, skill, version.Version)
+		if err == nil && !created {
+			// Another server created it in the meantime.
+			err = lockSkill()
 		}
-		_, err = tx.ExecContext(ctx,
-			`INSERT INTO skills (name, description, owner, tags, latest_version, source) VALUES (?, ?, ?, ?, ?, ?)`,
-			skill.Name, skill.Description, skill.Owner, string(tagsJSON), version.Version,
-			int(skillsctlv1.SkillSource_SKILL_SOURCE_INTERNAL),
-		)
-		if err != nil {
-			return fmt.Errorf("insert skill: %w", err)
-		}
-	} else if err != nil {
-		return fmt.Errorf("check skill: %w", err)
-	} else {
+	}
+	if err != nil {
+		return fmt.Errorf("find or create skill: %w", err)
+	}
+
+	if !created {
 		// Existing skill - check ownership.
 		if existingOwner != skill.Owner {
 			return fmt.Errorf("%w: not the owner of skill %q", store.ErrPermissionDenied, skill.Name)
@@ -189,7 +218,7 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 		// Update latest_version only if semver-greater.
 		if store.CompareVersions(version.Version, existingLatest) > 0 {
 			_, err = tx.ExecContext(ctx,
-				`UPDATE skills SET latest_version = ? WHERE name = ?`,
+				r.sql(`UPDATE {skills} SET latest_version = ? WHERE name = ?`),
 				version.Version, skill.Name,
 			)
 			if err != nil {
@@ -198,7 +227,7 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 		}
 		// Always update updated_at on every successful publish.
 		_, err = tx.ExecContext(ctx,
-			`UPDATE skills SET updated_at = `+r.dialect.Now+` WHERE name = ?`, //nolint:gosec // G202: Now is a constant in the dialect
+			r.sql(`UPDATE {skills} SET updated_at = {now} WHERE name = ?`),
 			skill.Name,
 		)
 		if err != nil {
@@ -206,7 +235,7 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 		}
 		// Update description and tags if provided.
 		if skill.Description != "" {
-			_, err = tx.ExecContext(ctx, `UPDATE skills SET description = ? WHERE name = ?`, skill.Description, skill.Name)
+			_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET description = ? WHERE name = ?`), skill.Description, skill.Name)
 			if err != nil {
 				return fmt.Errorf("update description: %w", err)
 			}
@@ -216,7 +245,7 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 			if jsonErr != nil {
 				return fmt.Errorf("marshal tags: %w", jsonErr)
 			}
-			_, err = tx.ExecContext(ctx, `UPDATE skills SET tags = ? WHERE name = ?`, string(tagsJSON), skill.Name)
+			_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET tags = ? WHERE name = ?`), string(tagsJSON), skill.Name)
 			if err != nil {
 				return fmt.Errorf("update tags: %w", err)
 			}
@@ -225,7 +254,7 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 
 	// Insert version - PRIMARY KEY constraint enforces immutability.
 	_, err = tx.ExecContext(ctx,
-		`INSERT INTO skill_versions (skill_name, version, published_by, changelog, digest, size_bytes, content) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		r.sql(`INSERT INTO {versions} (skill_name, version, published_by, changelog, digest, size_bytes, content) VALUES (?, ?, ?, ?, ?, ?, ?)`),
 		skill.Name, version.Version, version.PublishedBy, version.Changelog, version.Digest, version.SizeBytes, content,
 	)
 	if err != nil {
@@ -238,16 +267,39 @@ func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.
 	return tx.Commit()
 }
 
+// insertSkill creates the skill and reports whether it did. It returns false if
+// a concurrent publish created the skill first.
+func (r *Repository) insertSkill(ctx context.Context, tx *sql.Tx, skill *skillsctlv1.Skill, version string) (bool, error) {
+	tags := skill.Tags
+	if tags == nil {
+		tags = []string{} // store [] and not null
+	}
+	tagsJSON, err := json.Marshal(tags)
+	if err != nil {
+		return false, fmt.Errorf("marshal tags: %w", err)
+	}
+	res, err := tx.ExecContext(ctx,
+		r.sql(`INSERT INTO {skills} (name, description, owner, tags, latest_version, source) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (name) DO NOTHING`),
+		skill.Name, skill.Description, skill.Owner, string(tagsJSON), version,
+		int(skillsctlv1.SkillSource_SKILL_SOURCE_INTERNAL),
+	)
+	if err != nil {
+		return false, fmt.Errorf("insert skill: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 func (r *Repository) GetSkillContent(ctx context.Context, name string, version string, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
 	// Build query - use a subquery to resolve latest version atomically when
 	// version is empty, avoiding a TOCTOU race between two separate reads.
 	query := `SELECT version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft, content
-		 FROM skill_versions WHERE skill_name = ?`
+		 FROM {versions} WHERE skill_name = ?`
 	var args []any
 	args = append(args, name)
 
 	if version == "" {
-		query += ` AND version = (SELECT latest_version FROM skills WHERE name = ?)`
+		query += ` AND version = (SELECT latest_version FROM {skills} WHERE name = ?)`
 		args = append(args, name)
 	} else {
 		query += ` AND version = ?`
@@ -258,9 +310,9 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 		v           skillsctlv1.SkillVersion
 		content     []byte
 		publishedAt string
-		draft       int
+		draft       bool
 	)
-	err := r.db.QueryRowContext(ctx, query, args...).Scan(
+	err := r.db.QueryRowContext(ctx, r.sql(query), args...).Scan(
 		&v.Version, &v.Changelog, &v.OciRef, &v.Digest, &v.SizeBytes, &v.PublishedBy, &publishedAt, &draft, &content,
 	)
 
@@ -274,7 +326,7 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 		return nil, nil, fmt.Errorf("get skill content: %w", err)
 	}
 
-	v.Draft = draft != 0
+	v.Draft = draft
 	if publishedAt != "" {
 		t, err := parseTimestamp(publishedAt)
 		if err != nil {
@@ -351,7 +403,7 @@ func scanVersion(rows *sql.Rows) (*skillsctlv1.SkillVersion, error) {
 		version, changelog, ociRef, digest, publishedBy string
 		sizeBytes                                       int64
 		publishedAt                                     string
-		draft                                           int
+		draft                                           bool
 	)
 	if err := rows.Scan(&version, &changelog, &ociRef, &digest, &sizeBytes, &publishedBy, &publishedAt, &draft); err != nil {
 		return nil, fmt.Errorf("scan version: %w", err)
@@ -364,7 +416,7 @@ func scanVersion(rows *sql.Rows) (*skillsctlv1.SkillVersion, error) {
 		Digest:      digest,
 		SizeBytes:   sizeBytes,
 		PublishedBy: publishedBy,
-		Draft:       draft != 0,
+		Draft:       draft,
 	}
 
 	if publishedAt != "" {
@@ -395,6 +447,7 @@ func validSkillSource(v int) skillsctlv1.SkillSource {
 // also be inserted manually or by goose seeds using simpler formats.
 func parseTimestamp(s string) (*timestamppb.Timestamp, error) {
 	formats := []string{
+		time.RFC3339Nano, // how database/sql renders a native timestamp column
 		"2006-01-02T15:04:05.000Z",
 		"2006-01-02T15:04:05Z",
 		"2006-01-02 15:04:05",

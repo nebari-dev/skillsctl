@@ -11,12 +11,12 @@ import (
 )
 
 func TestConformance(t *testing.T) {
-	storetest.Run(t, func(t *testing.T) store.Repository {
+	storetest.Run(t, func(t *testing.T) [2]store.Repository {
 		repo, err := sqlitestore.OpenRepository(context.Background(), filepath.Join(t.TempDir(), "test.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = repo.Close() })
-		return repo
+		return [2]store.Repository{repo, repo}
 	})
 }

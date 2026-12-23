@@ -48,8 +48,8 @@ Use the CLI:
 | Component | Technology |
 |-----------|-----------|
 | API | ConnectRPC (gRPC-compatible, serves JSON/HTTP) |
-| Database | SQLite (modernc.org/sqlite, pure Go, WAL mode) |
-| Skill storage | Content stored as BLOB in SQLite |
+| Database | SQLite (modernc.org/sqlite, pure Go, WAL mode) or PostgreSQL (pgx) |
+| Skill storage | Content stored in the database |
 | Auth | Generic OIDC token validation (works with Keycloak, Okta, Dex) |
 | CLI auth | RFC 8628 device flow, zero-config (discovers settings from server) |
 
@@ -94,7 +94,7 @@ Use the CLI:
 
 ### Database Migrations
 
-Migrations use [goose](https://github.com/pressly/goose) and live in `backend/internal/store/sqlite/migrations/`. The server runs migrations automatically on startup.
+Migrations use [goose](https://github.com/pressly/goose) and live in `backend/internal/store/sqlite/migrations/` and `backend/internal/store/postgres/migrations/`. A schema change needs a migration in both. The server runs migrations automatically on startup.
 
 ## License
 

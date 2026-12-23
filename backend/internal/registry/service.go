@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"connectrpc.com/connect"
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
@@ -73,6 +74,10 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 	msg := req.Msg
 	if err := validatePublishRequest(msg.Name, msg.Version, msg.Description, msg.Tags, msg.Content); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	// PostgreSQL cannot store NUL in text. Names, versions and tags never have it.
+	if strings.ContainsRune(msg.Description+msg.Changelog, 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("description and changelog cannot contain NUL characters"))
 	}
 
 	if skillpkg.IsTarball(msg.Content) {

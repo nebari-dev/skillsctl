@@ -6,5 +6,6 @@
 //   - store/database - opens the configured database; the only one main uses
 //   - store/sqlstore - the shared implementation on database/sql
 //   - store/sqlite   - connection, migrations and dialect for SQLite
-//   - store/storetest - behavior every backend must pass
+//   - store/postgres - connection, migrations and dialect for PostgreSQL
+//   - store/storetest - behavior every database backend must pass
 package store

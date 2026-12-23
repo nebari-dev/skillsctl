@@ -18,6 +18,8 @@ import (
 type Repository = sqlstore.Repository
 
 var dialect = sqlstore.Dialect{
+	SkillsTable:   "skills",
+	VersionsTable: "skill_versions",
 	// The format matches the column defaults in the migrations.
 	Now: "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')",
 	AnyTag: func(placeholders string) string {

@@ -31,23 +31,30 @@ func (p publish) to(repo store.Repository) error {
 		}, content)
 }
 
-// Run runs the suite. newRepo must return an empty repository on each call.
-func Run(t *testing.T, newRepo func(t *testing.T) store.Repository) {
-	seeded := func(t *testing.T, publishes ...publish) store.Repository {
+// Run runs the suite. newDB must create an empty database on each call and
+// return two connections to it, as two servers would have. A database that only
+// supports one server returns the same repository twice.
+func Run(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
+	seededPair := func(t *testing.T, publishes ...publish) [2]store.Repository {
 		t.Helper()
-		repo := newRepo(t)
+		repos := newDB(t)
 		for _, p := range publishes {
-			if err := p.to(repo); err != nil {
+			if err := p.to(repos[0]); err != nil {
 				t.Fatalf("publish %s@%s: %v", p.name, p.version, err)
 			}
 		}
-		return repo
+		return repos
+	}
+	seeded := func(t *testing.T, publishes ...publish) store.Repository {
+		t.Helper()
+		return seededPair(t, publishes...)[0]
 	}
 	t.Run("Publish", func(t *testing.T) { testPublish(t, seeded) })
 	t.Run("Metadata", func(t *testing.T) { testMetadata(t, seeded) })
 	t.Run("List", func(t *testing.T) { testList(t, seeded) })
 	t.Run("Content", func(t *testing.T) { testContent(t, seeded) })
-	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seeded) })
+	t.Run("Order", func(t *testing.T) { testOrder(t, seeded) })
+	t.Run("ConcurrentPublish", func(t *testing.T) { testConcurrentPublish(t, seededPair) })
 }
 
 type seedFunc func(t *testing.T, publishes ...publish) store.Repository
@@ -197,6 +204,50 @@ func testList(t *testing.T, seeded seedFunc) {
 	}
 }
 
+func testOrder(t *testing.T, seeded seedFunc) {
+	ctx := context.Background()
+	// SQLite stores milliseconds, so keep the publishes further apart than that.
+	pause := func() { time.Sleep(5 * time.Millisecond) }
+	repo := seeded(t, publish{name: "first", version: "2.0.0", owner: "ann"})
+	pause()
+	if err := (publish{name: "second", version: "1.0.0", owner: "ann"}).to(repo); err != nil {
+		t.Fatal(err)
+	}
+	before, _, err := repo.GetSkill(ctx, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pause()
+	// An older version counts as an update, although it is not the latest.
+	if err := (publish{name: "first", version: "1.0.0", owner: "ann"}).to(repo); err != nil {
+		t.Fatal(err)
+	}
+
+	skills, _, err := repo.ListSkills(ctx, nil, skillsctlv1.SkillSource_SKILL_SOURCE_UNSPECIFIED, 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(skills) != 2 || skills[0].Name != "first" {
+		t.Errorf("want the most recently updated skill first, got %v", skills)
+	}
+	after, versions, err := repo.GetSkill(ctx, "first")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !after.UpdatedAt.AsTime().After(before.UpdatedAt.AsTime()) {
+		t.Errorf("updated_at went from %v to %v, want it to advance", before.UpdatedAt.AsTime(), after.UpdatedAt.AsTime())
+	}
+	if age := time.Since(after.UpdatedAt.AsTime()); age < -time.Minute || age > time.Minute {
+		t.Errorf("updated_at is %v, want about now", after.UpdatedAt.AsTime())
+	}
+	if !after.CreatedAt.AsTime().Equal(before.CreatedAt.AsTime()) {
+		t.Errorf("created_at changed from %v to %v", before.CreatedAt.AsTime(), after.CreatedAt.AsTime())
+	}
+	if len(versions) != 2 || versions[0].Version != "1.0.0" {
+		t.Errorf("want the most recently published version first, got %v", versions)
+	}
+}
+
 func testContent(t *testing.T, seeded seedFunc) {
 	repo := seeded(t,
 		publish{name: "demo", version: "2.0.0", owner: "ann"},
@@ -242,10 +293,13 @@ func testContent(t *testing.T, seeded seedFunc) {
 	}
 }
 
-func testConcurrentPublish(t *testing.T, seeded seedFunc) {
+func testConcurrentPublish(t *testing.T, seeded func(t *testing.T, publishes ...publish) [2]store.Repository) {
 	const n = 8
+	// A lost update does not show up in every race, so run each one repeatedly.
+	const rounds = 10
 	tests := []struct {
 		name string
+		seed []publish
 		next func(i int) publish
 		// want counts the results by error, with nil for success.
 		want       map[error]int
@@ -253,6 +307,13 @@ func testConcurrentPublish(t *testing.T, seeded seedFunc) {
 	}{
 		{
 			name:       "different versions of a new skill",
+			next:       func(i int) publish { return publish{name: "race", version: fmt.Sprintf("1.%d.0", i), owner: "ann"} },
+			want:       map[error]int{nil: n},
+			wantLatest: "1.7.0",
+		},
+		{
+			name:       "different versions of an existing skill",
+			seed:       []publish{{name: "race", version: "0.1.0", owner: "ann"}},
 			next:       func(i int) publish { return publish{name: "race", version: fmt.Sprintf("1.%d.0", i), owner: "ann"} },
 			want:       map[error]int{nil: n},
 			wantLatest: "1.7.0",
@@ -272,43 +333,48 @@ func testConcurrentPublish(t *testing.T, seeded seedFunc) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			repo := seeded(t)
-			errs := make([]error, n)
-			start := make(chan struct{})
-			var wg sync.WaitGroup
-			for i := range n {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					<-start
-					errs[i] = tt.next(i).to(repo)
-				}()
-			}
-			close(start)
-			wg.Wait()
+			for round := range rounds {
+				// A subtest, so that each round closes its connections.
+				t.Run(fmt.Sprint(round), func(t *testing.T) {
+					repos := seeded(t, tt.seed...)
+					errs := make([]error, n)
+					start := make(chan struct{})
+					var wg sync.WaitGroup
+					for i := range n {
+						wg.Add(1)
+						go func() {
+							defer wg.Done()
+							<-start
+							errs[i] = tt.next(i).to(repos[i%2])
+						}()
+					}
+					close(start)
+					wg.Wait()
 
-			got := map[error]int{}
-			for _, err := range errs {
-				switch {
-				case err == nil:
-					got[nil]++
-				case errors.Is(err, store.ErrAlreadyExists):
-					got[store.ErrAlreadyExists]++
-				case errors.Is(err, store.ErrPermissionDenied):
-					got[store.ErrPermissionDenied]++
-				default:
-					t.Errorf("unexpected error: %v", err)
-				}
-			}
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("results = %v, want %v", got, tt.want)
-			}
-			skill, _, err := repo.GetSkill(context.Background(), "race")
-			if err != nil {
-				t.Fatalf("GetSkill: %v", err)
-			}
-			if skill.LatestVersion != tt.wantLatest {
-				t.Errorf("latest = %q, want %q", skill.LatestVersion, tt.wantLatest)
+					got := map[error]int{}
+					for _, err := range errs {
+						switch {
+						case err == nil:
+							got[nil]++
+						case errors.Is(err, store.ErrAlreadyExists):
+							got[store.ErrAlreadyExists]++
+						case errors.Is(err, store.ErrPermissionDenied):
+							got[store.ErrPermissionDenied]++
+						default:
+							t.Errorf("unexpected error: %v", err)
+						}
+					}
+					if !reflect.DeepEqual(got, tt.want) {
+						t.Errorf("results = %v, want %v", got, tt.want)
+					}
+					skill, _, err := repos[0].GetSkill(context.Background(), "race")
+					if err != nil {
+						t.Fatalf("GetSkill: %v", err)
+					}
+					if skill.LatestVersion != tt.wantLatest {
+						t.Errorf("latest = %q, want %q", skill.LatestVersion, tt.wantLatest)
+					}
+				})
 			}
 		})
 	}
