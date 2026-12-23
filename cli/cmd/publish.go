@@ -155,6 +155,9 @@ func mapPublishError(err error, name, version string) error {
 	}
 	switch connectErr.Code() {
 	case connect.CodeAlreadyExists:
+		if msg := connectErr.Message(); msg != "" {
+			return errors.New(oneLine(msg)) // can name another spelling of the version
+		}
 		return fmt.Errorf("version %s of %s already exists", version, name)
 	case connect.CodeUnauthenticated:
 		return fmt.Errorf("not authenticated. Run 'skillsctl auth login' first")

@@ -8,13 +8,17 @@ title: "Versioning and ownership"
 
 Every skill version must follow semantic versioning: `MAJOR.MINOR.PATCH`. The server rejects versions that don't match this format.
 
-Examples of valid versions: `1.0.0`, `2.3.1`, `0.1.0`
+Examples of valid versions: `1.0.0`, `2.3.1`, `0.1.0`, `1.0.0-rc.1`
 
-Examples of invalid versions: `v1.0.0`, `1.0`, `latest`, `2024-01-15`
+A leading `v` and build metadata, the part after a `+`, are allowed but don't make a different version. If `1.0.0` exists, the server refuses `v1.0.0` and `1.0.0+build.5` for the same skill. The registry keeps the version as you wrote it, so a skill published as `v1.0.0` is installed with `my-skill@v1.0.0`.
+
+Releases up to 0.3.2 accepted these as separate versions. If a skill already has such a pair, both stay available. Pin the digest to be sure which one you install, or [unpublish](/cli/unpublish/) the one you don't need.
+
+Examples of invalid versions: `1.0`, `latest`, `2024-01-15`
 
 ### Versions are immutable
 
-Once a version is published, its content cannot be changed. The primary key constraint on `(skill_name, version)` enforces this at the database level. If you publish `my-skill@1.0.0`, that content is fixed. To update the skill, publish `1.0.1` or `1.1.0`.
+Once a version is published, its content cannot be changed. If you publish `my-skill@1.0.0`, that content is fixed. To update the skill, publish `1.0.1` or `1.1.0`.
 
 Immutability means installs are reproducible. If you pin a version and record its SHA-256 digest, you can verify the content has not changed:
 

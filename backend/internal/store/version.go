@@ -1,6 +1,9 @@
 package store
 
 import (
+	"fmt"
+	"strings"
+
 	"golang.org/x/mod/semver"
 
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
@@ -28,4 +31,20 @@ func LatestVersion(versions []*skillsctlv1.SkillVersion) string {
 		}
 	}
 	return latest
+}
+
+// CheckNewVersion returns ErrAlreadyExists if version is one of existing, also
+// when it is written differently: semantic versioning ignores build metadata,
+// and we ignore a leading "v".
+func CheckNewVersion(name, version string, existing []*skillsctlv1.SkillVersion) error {
+	for _, v := range existing {
+		if v.Version == version {
+			return fmt.Errorf("%w: version %s of %s", ErrAlreadyExists, version, name)
+		}
+		// CompareVersions says that all invalid versions are the same.
+		if CompareVersions(v.Version, version) == 0 && semver.IsValid("v"+strings.TrimPrefix(version, "v")) {
+			return fmt.Errorf("%w: %s@%s, and %s is the same version", ErrAlreadyExists, name, v.Version, version)
+		}
+	}
+	return nil
 }

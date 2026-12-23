@@ -49,6 +49,7 @@ func TestUnpublishVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	run(false, "already exists", "publish", "--dir", dir, "--version", "1.2.0")
+	run(false, "1.2.0 is the same version", "publish", "--dir", dir, "--version", "v1.2.0")
 }
 
 func TestUnpublishSkill(t *testing.T) {
