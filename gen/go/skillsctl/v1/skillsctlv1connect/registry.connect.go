@@ -42,6 +42,9 @@ const (
 	// RegistryServicePublishSkillProcedure is the fully-qualified name of the RegistryService's
 	// PublishSkill RPC.
 	RegistryServicePublishSkillProcedure = "/skillsctl.v1.RegistryService/PublishSkill"
+	// RegistryServiceUnpublishSkillProcedure is the fully-qualified name of the RegistryService's
+	// UnpublishSkill RPC.
+	RegistryServiceUnpublishSkillProcedure = "/skillsctl.v1.RegistryService/UnpublishSkill"
 	// RegistryServiceGetSkillContentProcedure is the fully-qualified name of the RegistryService's
 	// GetSkillContent RPC.
 	RegistryServiceGetSkillContentProcedure = "/skillsctl.v1.RegistryService/GetSkillContent"
@@ -54,6 +57,9 @@ type RegistryServiceClient interface {
 	GetSkill(context.Context, *connect.Request[v1.GetSkillRequest]) (*connect.Response[v1.GetSkillResponse], error)
 	// Write - requires valid OIDC token
 	PublishSkill(context.Context, *connect.Request[v1.PublishSkillRequest]) (*connect.Response[v1.PublishSkillResponse], error)
+	// Erases the content of a version. Only the owner of the skill may do this.
+	// It cannot be undone, and the version number cannot be used again.
+	UnpublishSkill(context.Context, *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error)
 	// Read - unauthenticated (auth enforced by interceptor when configured)
 	GetSkillContent(context.Context, *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error)
 }
@@ -87,6 +93,12 @@ func NewRegistryServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(registryServiceMethods.ByName("PublishSkill")),
 			connect.WithClientOptions(opts...),
 		),
+		unpublishSkill: connect.NewClient[v1.UnpublishSkillRequest, v1.UnpublishSkillResponse](
+			httpClient,
+			baseURL+RegistryServiceUnpublishSkillProcedure,
+			connect.WithSchema(registryServiceMethods.ByName("UnpublishSkill")),
+			connect.WithClientOptions(opts...),
+		),
 		getSkillContent: connect.NewClient[v1.GetSkillContentRequest, v1.GetSkillContentResponse](
 			httpClient,
 			baseURL+RegistryServiceGetSkillContentProcedure,
@@ -101,6 +113,7 @@ type registryServiceClient struct {
 	listSkills      *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
 	getSkill        *connect.Client[v1.GetSkillRequest, v1.GetSkillResponse]
 	publishSkill    *connect.Client[v1.PublishSkillRequest, v1.PublishSkillResponse]
+	unpublishSkill  *connect.Client[v1.UnpublishSkillRequest, v1.UnpublishSkillResponse]
 	getSkillContent *connect.Client[v1.GetSkillContentRequest, v1.GetSkillContentResponse]
 }
 
@@ -119,6 +132,11 @@ func (c *registryServiceClient) PublishSkill(ctx context.Context, req *connect.R
 	return c.publishSkill.CallUnary(ctx, req)
 }
 
+// UnpublishSkill calls skillsctl.v1.RegistryService.UnpublishSkill.
+func (c *registryServiceClient) UnpublishSkill(ctx context.Context, req *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error) {
+	return c.unpublishSkill.CallUnary(ctx, req)
+}
+
 // GetSkillContent calls skillsctl.v1.RegistryService.GetSkillContent.
 func (c *registryServiceClient) GetSkillContent(ctx context.Context, req *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error) {
 	return c.getSkillContent.CallUnary(ctx, req)
@@ -131,6 +149,9 @@ type RegistryServiceHandler interface {
 	GetSkill(context.Context, *connect.Request[v1.GetSkillRequest]) (*connect.Response[v1.GetSkillResponse], error)
 	// Write - requires valid OIDC token
 	PublishSkill(context.Context, *connect.Request[v1.PublishSkillRequest]) (*connect.Response[v1.PublishSkillResponse], error)
+	// Erases the content of a version. Only the owner of the skill may do this.
+	// It cannot be undone, and the version number cannot be used again.
+	UnpublishSkill(context.Context, *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error)
 	// Read - unauthenticated (auth enforced by interceptor when configured)
 	GetSkillContent(context.Context, *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error)
 }
@@ -160,6 +181,12 @@ func NewRegistryServiceHandler(svc RegistryServiceHandler, opts ...connect.Handl
 		connect.WithSchema(registryServiceMethods.ByName("PublishSkill")),
 		connect.WithHandlerOptions(opts...),
 	)
+	registryServiceUnpublishSkillHandler := connect.NewUnaryHandler(
+		RegistryServiceUnpublishSkillProcedure,
+		svc.UnpublishSkill,
+		connect.WithSchema(registryServiceMethods.ByName("UnpublishSkill")),
+		connect.WithHandlerOptions(opts...),
+	)
 	registryServiceGetSkillContentHandler := connect.NewUnaryHandler(
 		RegistryServiceGetSkillContentProcedure,
 		svc.GetSkillContent,
@@ -174,6 +201,8 @@ func NewRegistryServiceHandler(svc RegistryServiceHandler, opts ...connect.Handl
 			registryServiceGetSkillHandler.ServeHTTP(w, r)
 		case RegistryServicePublishSkillProcedure:
 			registryServicePublishSkillHandler.ServeHTTP(w, r)
+		case RegistryServiceUnpublishSkillProcedure:
+			registryServiceUnpublishSkillHandler.ServeHTTP(w, r)
 		case RegistryServiceGetSkillContentProcedure:
 			registryServiceGetSkillContentHandler.ServeHTTP(w, r)
 		default:
@@ -195,6 +224,10 @@ func (UnimplementedRegistryServiceHandler) GetSkill(context.Context, *connect.Re
 
 func (UnimplementedRegistryServiceHandler) PublishSkill(context.Context, *connect.Request[v1.PublishSkillRequest]) (*connect.Response[v1.PublishSkillResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("skillsctl.v1.RegistryService.PublishSkill is not implemented"))
+}
+
+func (UnimplementedRegistryServiceHandler) UnpublishSkill(context.Context, *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("skillsctl.v1.RegistryService.UnpublishSkill is not implemented"))
 }
 
 func (UnimplementedRegistryServiceHandler) GetSkillContent(context.Context, *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error) {

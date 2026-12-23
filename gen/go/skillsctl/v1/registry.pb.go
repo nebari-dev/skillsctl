@@ -186,11 +186,12 @@ func (x *GetSkillRequest) GetName() string {
 }
 
 type GetSkillResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Skill         *Skill                 `protobuf:"bytes,1,opt,name=skill,proto3" json:"skill,omitempty"`
-	Versions      []*SkillVersion        `protobuf:"bytes,2,rep,name=versions,proto3" json:"versions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	Skill               *Skill                 `protobuf:"bytes,1,opt,name=skill,proto3" json:"skill,omitempty"`
+	Versions            []*SkillVersion        `protobuf:"bytes,2,rep,name=versions,proto3" json:"versions,omitempty"` // the versions that can be installed
+	UnpublishedVersions []*SkillVersion        `protobuf:"bytes,3,rep,name=unpublished_versions,json=unpublishedVersions,proto3" json:"unpublished_versions,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetSkillResponse) Reset() {
@@ -233,6 +234,13 @@ func (x *GetSkillResponse) GetSkill() *Skill {
 func (x *GetSkillResponse) GetVersions() []*SkillVersion {
 	if x != nil {
 		return x.Versions
+	}
+	return nil
+}
+
+func (x *GetSkillResponse) GetUnpublishedVersions() []*SkillVersion {
+	if x != nil {
+		return x.UnpublishedVersions
 	}
 	return nil
 }
@@ -373,6 +381,155 @@ func (x *PublishSkillResponse) GetVersion() *SkillVersion {
 	return nil
 }
 
+type UnpublishSkillRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"` // optional, and visible to everyone who can read the skill
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnpublishSkillRequest) Reset() {
+	*x = UnpublishSkillRequest{}
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnpublishSkillRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnpublishSkillRequest) ProtoMessage() {}
+
+func (x *UnpublishSkillRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnpublishSkillRequest.ProtoReflect.Descriptor instead.
+func (*UnpublishSkillRequest) Descriptor() ([]byte, []int) {
+	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *UnpublishSkillRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UnpublishSkillRequest) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *UnpublishSkillRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type UnpublishSkillResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Unpublished   []*SkillVersion        `protobuf:"bytes,1,rep,name=unpublished,proto3" json:"unpublished,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnpublishSkillResponse) Reset() {
+	*x = UnpublishSkillResponse{}
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnpublishSkillResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnpublishSkillResponse) ProtoMessage() {}
+
+func (x *UnpublishSkillResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnpublishSkillResponse.ProtoReflect.Descriptor instead.
+func (*UnpublishSkillResponse) Descriptor() ([]byte, []int) {
+	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *UnpublishSkillResponse) GetUnpublished() []*SkillVersion {
+	if x != nil {
+		return x.Unpublished
+	}
+	return nil
+}
+
+// Unpublished is attached to a NotFound error when the version did exist.
+type Unpublished struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Version       *SkillVersion          `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"` // not set if the skill has no versions left
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Unpublished) Reset() {
+	*x = Unpublished{}
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Unpublished) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Unpublished) ProtoMessage() {}
+
+func (x *Unpublished) ProtoReflect() protoreflect.Message {
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Unpublished.ProtoReflect.Descriptor instead.
+func (*Unpublished) Descriptor() ([]byte, []int) {
+	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Unpublished) GetVersion() *SkillVersion {
+	if x != nil {
+		return x.Version
+	}
+	return nil
+}
+
 type GetSkillContentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -384,7 +541,7 @@ type GetSkillContentRequest struct {
 
 func (x *GetSkillContentRequest) Reset() {
 	*x = GetSkillContentRequest{}
-	mi := &file_skillsctl_v1_registry_proto_msgTypes[6]
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -396,7 +553,7 @@ func (x *GetSkillContentRequest) String() string {
 func (*GetSkillContentRequest) ProtoMessage() {}
 
 func (x *GetSkillContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_skillsctl_v1_registry_proto_msgTypes[6]
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -409,7 +566,7 @@ func (x *GetSkillContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillContentRequest.ProtoReflect.Descriptor instead.
 func (*GetSkillContentRequest) Descriptor() ([]byte, []int) {
-	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{6}
+	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetSkillContentRequest) GetName() string {
@@ -443,7 +600,7 @@ type GetSkillContentResponse struct {
 
 func (x *GetSkillContentResponse) Reset() {
 	*x = GetSkillContentResponse{}
-	mi := &file_skillsctl_v1_registry_proto_msgTypes[7]
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -455,7 +612,7 @@ func (x *GetSkillContentResponse) String() string {
 func (*GetSkillContentResponse) ProtoMessage() {}
 
 func (x *GetSkillContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_skillsctl_v1_registry_proto_msgTypes[7]
+	mi := &file_skillsctl_v1_registry_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -468,7 +625,7 @@ func (x *GetSkillContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSkillContentResponse.ProtoReflect.Descriptor instead.
 func (*GetSkillContentResponse) Descriptor() ([]byte, []int) {
-	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{7}
+	return file_skillsctl_v1_registry_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetSkillContentResponse) GetContent() []byte {
@@ -500,10 +657,11 @@ const file_skillsctl_v1_registry_proto_rawDesc = "" +
 	"\x06skills\x18\x01 \x03(\v2\x13.skillsctl.v1.SkillR\x06skills\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"%\n" +
 	"\x0fGetSkillRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"u\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"\xc4\x01\n" +
 	"\x10GetSkillResponse\x12)\n" +
 	"\x05skill\x18\x01 \x01(\v2\x13.skillsctl.v1.SkillR\x05skill\x126\n" +
-	"\bversions\x18\x02 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\bversions\"\xb1\x01\n" +
+	"\bversions\x18\x02 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\bversions\x12M\n" +
+	"\x14unpublished_versions\x18\x03 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\x13unpublishedVersions\"\xb1\x01\n" +
 	"\x13PublishSkillRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12 \n" +
@@ -513,19 +671,28 @@ const file_skillsctl_v1_registry_proto_rawDesc = "" +
 	"\acontent\x18\x06 \x01(\fR\acontent\"w\n" +
 	"\x14PublishSkillResponse\x12)\n" +
 	"\x05skill\x18\x01 \x01(\v2\x13.skillsctl.v1.SkillR\x05skill\x124\n" +
-	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"^\n" +
+	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"]\n" +
+	"\x15UnpublishSkillRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"V\n" +
+	"\x16UnpublishSkillResponse\x12<\n" +
+	"\vunpublished\x18\x01 \x03(\v2\x1a.skillsctl.v1.SkillVersionR\vunpublished\"C\n" +
+	"\vUnpublished\x124\n" +
+	"\aversion\x18\x01 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion\"^\n" +
 	"\x16GetSkillContentRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
 	"\x06digest\x18\x03 \x01(\tR\x06digest\"i\n" +
 	"\x17GetSkillContentResponse\x12\x18\n" +
 	"\acontent\x18\x01 \x01(\fR\acontent\x124\n" +
-	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion2\xe4\x02\n" +
+	"\aversion\x18\x02 \x01(\v2\x1a.skillsctl.v1.SkillVersionR\aversion2\xc1\x03\n" +
 	"\x0fRegistryService\x12O\n" +
 	"\n" +
 	"ListSkills\x12\x1f.skillsctl.v1.ListSkillsRequest\x1a .skillsctl.v1.ListSkillsResponse\x12I\n" +
 	"\bGetSkill\x12\x1d.skillsctl.v1.GetSkillRequest\x1a\x1e.skillsctl.v1.GetSkillResponse\x12U\n" +
-	"\fPublishSkill\x12!.skillsctl.v1.PublishSkillRequest\x1a\".skillsctl.v1.PublishSkillResponse\x12^\n" +
+	"\fPublishSkill\x12!.skillsctl.v1.PublishSkillRequest\x1a\".skillsctl.v1.PublishSkillResponse\x12[\n" +
+	"\x0eUnpublishSkill\x12#.skillsctl.v1.UnpublishSkillRequest\x1a$.skillsctl.v1.UnpublishSkillResponse\x12^\n" +
 	"\x0fGetSkillContent\x12$.skillsctl.v1.GetSkillContentRequest\x1a%.skillsctl.v1.GetSkillContentResponseB\xb3\x01\n" +
 	"\x10com.skillsctl.v1B\rRegistryProtoP\x01Z?github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1;skillsctlv1\xa2\x02\x03SXX\xaa\x02\fSkillsctl.V1\xca\x02\fSkillsctl\\V1\xe2\x02\x18Skillsctl\\V1\\GPBMetadata\xea\x02\rSkillsctl::V1b\x06proto3"
 
@@ -541,7 +708,7 @@ func file_skillsctl_v1_registry_proto_rawDescGZIP() []byte {
 	return file_skillsctl_v1_registry_proto_rawDescData
 }
 
-var file_skillsctl_v1_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_skillsctl_v1_registry_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_skillsctl_v1_registry_proto_goTypes = []any{
 	(*ListSkillsRequest)(nil),       // 0: skillsctl.v1.ListSkillsRequest
 	(*ListSkillsResponse)(nil),      // 1: skillsctl.v1.ListSkillsResponse
@@ -549,33 +716,41 @@ var file_skillsctl_v1_registry_proto_goTypes = []any{
 	(*GetSkillResponse)(nil),        // 3: skillsctl.v1.GetSkillResponse
 	(*PublishSkillRequest)(nil),     // 4: skillsctl.v1.PublishSkillRequest
 	(*PublishSkillResponse)(nil),    // 5: skillsctl.v1.PublishSkillResponse
-	(*GetSkillContentRequest)(nil),  // 6: skillsctl.v1.GetSkillContentRequest
-	(*GetSkillContentResponse)(nil), // 7: skillsctl.v1.GetSkillContentResponse
-	(SkillSource)(0),                // 8: skillsctl.v1.SkillSource
-	(*Skill)(nil),                   // 9: skillsctl.v1.Skill
-	(*SkillVersion)(nil),            // 10: skillsctl.v1.SkillVersion
+	(*UnpublishSkillRequest)(nil),   // 6: skillsctl.v1.UnpublishSkillRequest
+	(*UnpublishSkillResponse)(nil),  // 7: skillsctl.v1.UnpublishSkillResponse
+	(*Unpublished)(nil),             // 8: skillsctl.v1.Unpublished
+	(*GetSkillContentRequest)(nil),  // 9: skillsctl.v1.GetSkillContentRequest
+	(*GetSkillContentResponse)(nil), // 10: skillsctl.v1.GetSkillContentResponse
+	(SkillSource)(0),                // 11: skillsctl.v1.SkillSource
+	(*Skill)(nil),                   // 12: skillsctl.v1.Skill
+	(*SkillVersion)(nil),            // 13: skillsctl.v1.SkillVersion
 }
 var file_skillsctl_v1_registry_proto_depIdxs = []int32{
-	8,  // 0: skillsctl.v1.ListSkillsRequest.source_filter:type_name -> skillsctl.v1.SkillSource
-	9,  // 1: skillsctl.v1.ListSkillsResponse.skills:type_name -> skillsctl.v1.Skill
-	9,  // 2: skillsctl.v1.GetSkillResponse.skill:type_name -> skillsctl.v1.Skill
-	10, // 3: skillsctl.v1.GetSkillResponse.versions:type_name -> skillsctl.v1.SkillVersion
-	9,  // 4: skillsctl.v1.PublishSkillResponse.skill:type_name -> skillsctl.v1.Skill
-	10, // 5: skillsctl.v1.PublishSkillResponse.version:type_name -> skillsctl.v1.SkillVersion
-	10, // 6: skillsctl.v1.GetSkillContentResponse.version:type_name -> skillsctl.v1.SkillVersion
-	0,  // 7: skillsctl.v1.RegistryService.ListSkills:input_type -> skillsctl.v1.ListSkillsRequest
-	2,  // 8: skillsctl.v1.RegistryService.GetSkill:input_type -> skillsctl.v1.GetSkillRequest
-	4,  // 9: skillsctl.v1.RegistryService.PublishSkill:input_type -> skillsctl.v1.PublishSkillRequest
-	6,  // 10: skillsctl.v1.RegistryService.GetSkillContent:input_type -> skillsctl.v1.GetSkillContentRequest
-	1,  // 11: skillsctl.v1.RegistryService.ListSkills:output_type -> skillsctl.v1.ListSkillsResponse
-	3,  // 12: skillsctl.v1.RegistryService.GetSkill:output_type -> skillsctl.v1.GetSkillResponse
-	5,  // 13: skillsctl.v1.RegistryService.PublishSkill:output_type -> skillsctl.v1.PublishSkillResponse
-	7,  // 14: skillsctl.v1.RegistryService.GetSkillContent:output_type -> skillsctl.v1.GetSkillContentResponse
-	11, // [11:15] is the sub-list for method output_type
-	7,  // [7:11] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	11, // 0: skillsctl.v1.ListSkillsRequest.source_filter:type_name -> skillsctl.v1.SkillSource
+	12, // 1: skillsctl.v1.ListSkillsResponse.skills:type_name -> skillsctl.v1.Skill
+	12, // 2: skillsctl.v1.GetSkillResponse.skill:type_name -> skillsctl.v1.Skill
+	13, // 3: skillsctl.v1.GetSkillResponse.versions:type_name -> skillsctl.v1.SkillVersion
+	13, // 4: skillsctl.v1.GetSkillResponse.unpublished_versions:type_name -> skillsctl.v1.SkillVersion
+	12, // 5: skillsctl.v1.PublishSkillResponse.skill:type_name -> skillsctl.v1.Skill
+	13, // 6: skillsctl.v1.PublishSkillResponse.version:type_name -> skillsctl.v1.SkillVersion
+	13, // 7: skillsctl.v1.UnpublishSkillResponse.unpublished:type_name -> skillsctl.v1.SkillVersion
+	13, // 8: skillsctl.v1.Unpublished.version:type_name -> skillsctl.v1.SkillVersion
+	13, // 9: skillsctl.v1.GetSkillContentResponse.version:type_name -> skillsctl.v1.SkillVersion
+	0,  // 10: skillsctl.v1.RegistryService.ListSkills:input_type -> skillsctl.v1.ListSkillsRequest
+	2,  // 11: skillsctl.v1.RegistryService.GetSkill:input_type -> skillsctl.v1.GetSkillRequest
+	4,  // 12: skillsctl.v1.RegistryService.PublishSkill:input_type -> skillsctl.v1.PublishSkillRequest
+	6,  // 13: skillsctl.v1.RegistryService.UnpublishSkill:input_type -> skillsctl.v1.UnpublishSkillRequest
+	9,  // 14: skillsctl.v1.RegistryService.GetSkillContent:input_type -> skillsctl.v1.GetSkillContentRequest
+	1,  // 15: skillsctl.v1.RegistryService.ListSkills:output_type -> skillsctl.v1.ListSkillsResponse
+	3,  // 16: skillsctl.v1.RegistryService.GetSkill:output_type -> skillsctl.v1.GetSkillResponse
+	5,  // 17: skillsctl.v1.RegistryService.PublishSkill:output_type -> skillsctl.v1.PublishSkillResponse
+	7,  // 18: skillsctl.v1.RegistryService.UnpublishSkill:output_type -> skillsctl.v1.UnpublishSkillResponse
+	10, // 19: skillsctl.v1.RegistryService.GetSkillContent:output_type -> skillsctl.v1.GetSkillContentResponse
+	15, // [15:20] is the sub-list for method output_type
+	10, // [10:15] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_skillsctl_v1_registry_proto_init() }
@@ -590,7 +765,7 @@ func file_skillsctl_v1_registry_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_skillsctl_v1_registry_proto_rawDesc), len(file_skillsctl_v1_registry_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   8,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
