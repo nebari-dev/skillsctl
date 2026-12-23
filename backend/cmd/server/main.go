@@ -10,13 +10,10 @@ import (
 	"strings"
 	"time"
 
-	_ "modernc.org/sqlite"
-
 	"github.com/nebari-dev/skillsctl/backend/internal/auth"
 	"github.com/nebari-dev/skillsctl/backend/internal/seed"
 	"github.com/nebari-dev/skillsctl/backend/internal/server"
-	sqlitestore "github.com/nebari-dev/skillsctl/backend/internal/store/sqlite"
-	"github.com/nebari-dev/skillsctl/backend/internal/store/sqlite/migrations"
+	"github.com/nebari-dev/skillsctl/backend/internal/store/database"
 	skillpkg "github.com/nebari-dev/skillsctl/internal/skillpkg"
 	"github.com/nebari-dev/skillsctl/skills"
 )
@@ -28,17 +25,13 @@ var buildVersion = "dev"
 
 func main() {
 	port := envOr("PORT", "8080")
-	dbPath := envOr("DB_PATH", "skillsctl.db")
 
-	db, err := sqlitestore.Open(dbPath)
+	dbCfg := database.Config{SQLitePath: envOr("DB_PATH", "skillsctl.db")}
+	repo, err := database.Open(context.Background(), dbCfg)
 	if err != nil {
 		log.Fatalf("open database: %v", err)
 	}
-	defer func() { _ = db.Close() }()
-
-	if err := migrations.Run(context.Background(), db); err != nil {
-		log.Fatalf("run migrations: %v", err)
-	}
+	defer func() { _ = repo.Close() }()
 
 	authCfg := auth.Config{
 		IssuerURL:      envOr("OIDC_ISSUER_URL", ""),
@@ -65,8 +58,6 @@ func main() {
 	} else {
 		log.Fatalf("OIDC_ISSUER_URL is required. Set DEV_MODE=true to run without authentication.")
 	}
-
-	repo := sqlitestore.New(db)
 
 	// Seed default skills (idempotent - skips if version already exists)
 	skillsctlUsage, err := skills.FS.ReadFile("skillsctl-usage.md")
@@ -106,7 +97,7 @@ func main() {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	log.Printf("starting server on :%s (db: %s)", port, dbPath)
+	log.Printf("starting server on :%s (db: %s)", port, dbCfg)
 	if err := srv.ListenAndServe(); err != nil {
 		log.Fatalf("server failed: %v", err)
 	}

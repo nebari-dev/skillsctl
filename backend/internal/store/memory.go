@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
-	"golang.org/x/mod/semver"
 )
 
 type memoryVersion struct {
@@ -98,7 +97,7 @@ func (m *Memory) CreateSkillVersion(_ context.Context, skill *skillsctlv1.Skill,
 		}
 
 		// Update latest_version only if the new version is semver-greater.
-		if compareSemver(version.Version, existing.LatestVersion) > 0 {
+		if CompareVersions(version.Version, existing.LatestVersion) > 0 {
 			existing.LatestVersion = version.Version
 		}
 	} else {
@@ -157,16 +156,6 @@ func (m *Memory) GetSkillContent(_ context.Context, name string, version string,
 	}
 
 	return nil, nil, fmt.Errorf("%w: version %s of skill %s", ErrNotFound, version, name)
-}
-
-func compareSemver(a, b string) int {
-	if a != "" && a[0] != 'v' {
-		a = "v" + a
-	}
-	if b != "" && b[0] != 'v' {
-		b = "v" + b
-	}
-	return semver.Compare(a, b)
 }
 
 func hasAnyTag(skillTags, filterTags []string) bool {
