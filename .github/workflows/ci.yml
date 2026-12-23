@@ -4,6 +4,8 @@ on:
   push:
   pull_request:
     branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # vulncheck finds problems published since the last push
 
 jobs:
   test:
@@ -83,6 +85,7 @@ jobs:
           cache: true
       - run: CGO_ENABLED=0 go build -o skillsctl ./cli
       - run: CGO_ENABLED=0 go build -o skillsctl-server ./backend/cmd/server
+      - run: docker build -f backend/Dockerfile .
 
   e2e:
     name: E2E Tests

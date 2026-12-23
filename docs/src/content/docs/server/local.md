@@ -6,7 +6,7 @@ This page covers running the SkillsCtl server on a local machine, either from so
 
 ## Running from source
 
-You need Go 1.21 or later. Clone the repository if you haven't already:
+You need Go 1.27.5 or later, or Go 1.21 or later with `GOTOOLCHAIN=auto`. Clone the repository if you haven't already:
 
 ```bash
 git clone https://github.com/nebari-dev/skillsctl.git
