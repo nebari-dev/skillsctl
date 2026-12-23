@@ -39,9 +39,7 @@ data:
   OIDC_DEVICE_CLIENT_ID: {{ .Values.oidc.deviceClientID | quote }}
   {{- end }}
   {{- end }}
-  {{- if .Values.oidc.adminGroup }}
-  OIDC_ADMIN_GROUP: {{ .Values.oidc.adminGroup | quote }}
-  {{- end }}
+  OIDC_ADMIN_GROUP: {{ .Values.oidc.adminGroup | default "" | quote }}
   {{- if .Values.oidc.groupsClaim }}
   OIDC_GROUPS_CLAIM: {{ .Values.oidc.groupsClaim | quote }}
   {{- end }}

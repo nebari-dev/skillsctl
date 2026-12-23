@@ -11,7 +11,7 @@ title: "CLI Reference"
 | [explore](/cli/explore/) | Browse skills in the registry |
 | [install](/cli/install/) | Install a skill to your local skills directory |
 | [publish](/cli/publish/) | Publish a skill to the registry |
-| [unpublish](/cli/unpublish/) | Remove a version of your skill from the registry |
+| [unpublish](/cli/unpublish/) | Remove a skill, or one version of it, from the registry |
 | [auth](/cli/auth/) | Log in, check status, or log out |
 | [config](/cli/config/) | Manage CLI configuration |
 

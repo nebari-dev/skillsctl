@@ -66,6 +66,14 @@ func checkError(t *testing.T, err error, wantCode connect.Code, wantReason strin
 	}
 }
 
+func versionList(versions []*skillsctlv1.SkillVersion) string {
+	var s []string
+	for _, v := range versions {
+		s = append(s, v.Version)
+	}
+	return strings.Join(s, " ")
+}
+
 func TestUnpublishSkill(t *testing.T) {
 	tests := []struct {
 		name                  string
@@ -75,6 +83,7 @@ func TestUnpublishSkill(t *testing.T) {
 		wantBy                string
 		wantCode              connect.Code
 		wantUnpublishedReason string
+		wantVersions          string // default: version
 	}{
 		{name: "owner", claims: ann, skill: "demo", version: "1.1.0", reason: "contained a key", wantBy: "ann@example.com"},
 		{name: "no reason", claims: ann, skill: "demo", version: "1.1.0", wantBy: "ann@example.com"},
@@ -83,7 +92,7 @@ func TestUnpublishSkill(t *testing.T) {
 		{name: "reason too long", claims: ann, skill: "demo", version: "1.1.0", reason: strings.Repeat("a", 501), wantCode: connect.CodeInvalidArgument},
 		{name: "escape sequence in the reason", claims: ann, skill: "demo", version: "1.1.0", reason: "\x1b[2J", wantCode: connect.CodeInvalidArgument},
 		{name: "NUL in the reason", claims: ann, skill: "demo", version: "1.1.0", reason: "a\x00b", wantCode: connect.CodeInvalidArgument},
-		{name: "no version", claims: ann, skill: "demo", wantCode: connect.CodeInvalidArgument},
+		{name: "every version", claims: ann, skill: "demo", reason: "gone", wantBy: "ann@example.com", wantVersions: "1.0.0 1.1.0"},
 		{name: "invalid version", claims: ann, skill: "demo", version: "1", wantCode: connect.CodeInvalidArgument},
 		{name: "invalid name", claims: ann, skill: "../demo", version: "1.1.0", wantCode: connect.CodeInvalidArgument},
 		{name: "another user", claims: &auth.Claims{Subject: "bob-id", Email: "ann@example.com"}, skill: "demo", version: "1.1.0", wantCode: connect.CodePermissionDenied},
@@ -106,10 +115,14 @@ func TestUnpublishSkill(t *testing.T) {
 					t.Fatal(err)
 				}
 				wantLatest = "1.0.0"
-				if len(resp.Msg.Unpublished) != 1 {
-					t.Fatalf("unpublished %d versions, want 1", len(resp.Msg.Unpublished))
+				wantVersions := tt.version
+				if tt.wantVersions != "" {
+					wantVersions, wantLatest = tt.wantVersions, ""
 				}
-				if v := resp.Msg.Unpublished[0]; v.Version != tt.version || v.UnpublishedBy != tt.wantBy || v.UnpublishReason != tt.reason || v.UnpublishedAt == nil {
+				if got := versionList(resp.Msg.Unpublished); got != wantVersions {
+					t.Fatalf("unpublished %q, want %q", got, wantVersions)
+				}
+				if v := resp.Msg.Unpublished[0]; v.UnpublishedBy != tt.wantBy || v.UnpublishReason != tt.reason || v.UnpublishedAt == nil {
 					t.Errorf("record = %v", v)
 				}
 			}
@@ -145,17 +158,10 @@ func TestReadUnpublished(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		versions := func(vs []*skillsctlv1.SkillVersion) string {
-			var s []string
-			for _, v := range vs {
-				s = append(s, v.Version)
-			}
-			return strings.Join(s, " ")
-		}
-		if got := versions(resp.Msg.Versions); got != "1.0.0 1.1.0" {
+		if got := versionList(resp.Msg.Versions); got != "1.0.0 1.1.0" {
 			t.Errorf("versions = %q", got)
 		}
-		if got := versions(resp.Msg.UnpublishedVersions); got != "0.9.0" {
+		if got := versionList(resp.Msg.UnpublishedVersions); got != "0.9.0" {
 			t.Errorf("unpublished versions = %q", got)
 		}
 	})

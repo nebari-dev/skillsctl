@@ -41,10 +41,11 @@ func (e *UnpublishedError) Is(target error) bool { return target == ErrUnpublish
 
 // Unpublish says what to unpublish, and who does it.
 type Unpublish struct {
-	Name, Version string
-	Actor         string // must be the owner of the skill, unless Admin is set
-	Admin         bool
-	By, Reason    string // kept in the record
+	Name       string
+	Version    string // empty: every version that is left
+	Actor      string // must be the owner of the skill, unless Admin is set
+	Admin      bool
+	By, Reason string // kept in the record
 }
 
 // Repository defines the interface for skill persistence.
@@ -60,7 +61,8 @@ type Repository interface {
 	GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error)
 	CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error
 	GetSkillContent(ctx context.Context, name string, version string, digest string) ([]byte, *skillsctlv1.SkillVersion, error)
-	// Unpublish erases the content of a version and returns the record that is
-	// left. The version number stays taken, and the name stays with its owner.
+	// Unpublish erases the content of one version, or of all of them, and returns
+	// the records of the versions it erased. The version numbers stay taken, and
+	// the name stays with its owner.
 	Unpublish(ctx context.Context, u Unpublish) ([]*skillsctlv1.SkillVersion, error)
 }

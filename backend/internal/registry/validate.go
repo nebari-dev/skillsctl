@@ -98,8 +98,10 @@ func validateUnpublishRequest(name, version, reason string) error {
 	if err := validateName(name); err != nil {
 		return err
 	}
-	if err := validateVersion(version); err != nil {
-		return err
+	if version != "" { // empty: every version
+		if err := validateVersion(version); err != nil {
+			return err
+		}
 	}
 	if utf8.RuneCountInString(reason) > maxReasonLen {
 		return fmt.Errorf("reason exceeds max length of %d", maxReasonLen)

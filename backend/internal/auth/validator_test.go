@@ -259,6 +259,12 @@ func TestIsAdmin(t *testing.T) {
 		})
 	}
 
+	t.Run("no admin group", func(t *testing.T) {
+		if auth.IsAdmin("", &auth.Claims{Groups: []string{"", "devs"}}) {
+			t.Error("expected false when there is no admin group")
+		}
+	})
+
 	t.Run("nil claims", func(t *testing.T) {
 		if auth.IsAdmin("skillsctl-admins", nil) {
 			t.Error("expected false for nil claims")

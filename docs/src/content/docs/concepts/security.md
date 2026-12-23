@@ -98,7 +98,7 @@ The following mitigations are planned but not yet implemented:
 
 **Always configure OIDC in production.** Dev mode is not appropriate for shared deployments. Set `OIDC_ISSUER_URL` before exposing the server to users.
 
-**Plan for incident response.** The server has no admin operations yet, and `OIDC_ADMIN_GROUP` grants no extra abilities. Removing a compromised skill or reassigning an abandoned one currently requires editing the database, so decide who has that access.
+**Plan for incident response.** Members of `OIDC_ADMIN_GROUP` can [unpublish](/cli/unpublish/) any skill, so decide who is in that group. Unpublishing erases the content, so install a copy first if you want to examine it. It does not stop the publisher from publishing again: if an account is compromised, disable it in your OIDC provider. Reassigning an abandoned skill still requires editing the database.
 
 **Use HTTPS.** Skills contain potentially sensitive instructions. Do not serve the registry over plain HTTP in production.
 

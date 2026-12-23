@@ -57,8 +57,9 @@ type RegistryServiceClient interface {
 	GetSkill(context.Context, *connect.Request[v1.GetSkillRequest]) (*connect.Response[v1.GetSkillResponse], error)
 	// Write - requires valid OIDC token
 	PublishSkill(context.Context, *connect.Request[v1.PublishSkillRequest]) (*connect.Response[v1.PublishSkillResponse], error)
-	// Erases the content of a version. Only the owner of the skill may do this.
-	// It cannot be undone, and the version number cannot be used again.
+	// Erases the content of one version, or of every version that is left. Only
+	// the owner of the skill and admins may do this. It cannot be undone, and the
+	// version numbers cannot be used again.
 	UnpublishSkill(context.Context, *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error)
 	// Read - unauthenticated (auth enforced by interceptor when configured)
 	GetSkillContent(context.Context, *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error)
@@ -149,8 +150,9 @@ type RegistryServiceHandler interface {
 	GetSkill(context.Context, *connect.Request[v1.GetSkillRequest]) (*connect.Response[v1.GetSkillResponse], error)
 	// Write - requires valid OIDC token
 	PublishSkill(context.Context, *connect.Request[v1.PublishSkillRequest]) (*connect.Response[v1.PublishSkillResponse], error)
-	// Erases the content of a version. Only the owner of the skill may do this.
-	// It cannot be undone, and the version number cannot be used again.
+	// Erases the content of one version, or of every version that is left. Only
+	// the owner of the skill and admins may do this. It cannot be undone, and the
+	// version numbers cannot be used again.
 	UnpublishSkill(context.Context, *connect.Request[v1.UnpublishSkillRequest]) (*connect.Response[v1.UnpublishSkillResponse], error)
 	// Read - unauthenticated (auth enforced by interceptor when configured)
 	GetSkillContent(context.Context, *connect.Request[v1.GetSkillContentRequest]) (*connect.Response[v1.GetSkillContentResponse], error)

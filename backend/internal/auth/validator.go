@@ -101,10 +101,11 @@ func (v *Validator) Validate(ctx context.Context, rawToken string) (*Claims, err
 	return claims, nil
 }
 
-// IsAdmin checks whether the claims include the given admin group.
+// IsAdmin checks whether the claims include the given admin group. Nobody is an
+// admin if the group is empty.
 // This is a pure function with no dependency on the OIDC provider.
 func IsAdmin(adminGroup string, claims *Claims) bool {
-	if claims == nil {
+	if claims == nil || adminGroup == "" {
 		return false
 	}
 	for _, g := range claims.Groups {

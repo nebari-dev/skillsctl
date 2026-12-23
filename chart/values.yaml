@@ -53,7 +53,7 @@ oidc:
   issuerURL: ""
   clientID: ""
   deviceClientID: ""  # Public client ID for CLI device flow auth (standalone mode only)
-  adminGroup: "skillsctl-admins"
+  adminGroup: "skillsctl-admins"  # its members can unpublish any skill, "" for no admins
   groupsClaim: "groups"
 
 # Server configuration
