@@ -1,5 +1,10 @@
 # skillsctl Helm chart values
 
+# Do not set this. It lets the chart notice that values are missing because
+# "helm upgrade --reuse-values" left out the ones added since the installed
+# version. Increase it here and in deployment.yaml when adding values.
+valuesRevision: 1
+
 image:
   repository: ghcr.io/nebari-dev/skillsctl-backend
   tag: ""  # defaults to .Chart.AppVersion

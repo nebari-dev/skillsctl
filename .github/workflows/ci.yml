@@ -48,7 +48,7 @@ jobs:
         run: |
           helm template test chart -f chart/ci/openshift-values.yaml > rendered.yaml
           grep -q 'runAsNonRoot: true' rendered.yaml
-          ! grep -nE 'runAsUser|fsGroup' rendered.yaml
+          if grep -nE 'runAsUser|fsGroup' rendered.yaml; then exit 1; fi
 
   build:
     runs-on: ubuntu-latest

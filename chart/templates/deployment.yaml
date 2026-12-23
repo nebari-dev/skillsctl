@@ -1,9 +1,9 @@
 {{- if gt (int .Values.replicaCount) 1 }}
 {{- fail "replicaCount must be 1: the SQLite database cannot be shared between pods, including on ReadWriteMany storage" }}
 {{- end }}
-{{- if not .Values.caBundle }}
-{{- /* Rendering without the newer values would drop the security contexts. */}}
-{{- fail "values from this chart version are missing, probably because of --reuse-values: use --reset-then-reuse-values (Helm 3.14 or later), or pass your values with -f" }}
+{{- if lt (int .Values.valuesRevision) 1 }}
+{{- /* Rendering without the newer values could drop the security contexts. */}}
+{{- fail "values from this chart version are missing, probably because of --reuse-values: use --reset-then-reuse-values (Helm 3.14 or later), or drop --reuse-values and pass your values with -f" }}
 {{- end }}
 {{- $caVolume := or .Values.caBundle.configMapName .Values.caBundle.secretName }}
 {{- if and .Values.caBundle.configMapName .Values.caBundle.secretName }}
