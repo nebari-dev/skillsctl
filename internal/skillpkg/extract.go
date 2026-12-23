@@ -33,6 +33,10 @@ func Extract(tarball []byte, destDir string, limits Limits) error {
 	return nil
 }
 
+// ErrLeftover is returned by Replace when the new contents are in place but the
+// previous ones could not be fully deleted.
+var ErrLeftover = errors.New("could not remove the previous contents")
+
 // Replace is Extract for a destDir that may already exist. The existing
 // directory and everything in it is removed, but only once the new contents
 // have been validated and written, so a failed replace leaves it in place.
@@ -60,7 +64,7 @@ func Replace(tarball []byte, destDir string, limits Limits) error {
 		return fmt.Errorf("rename %s -> %s: %w", tmp, destDir, err)
 	}
 	if err := os.RemoveAll(aside); err != nil {
-		return fmt.Errorf("remove previous contents in %s: %w", aside, err)
+		return fmt.Errorf("%w in %s: %w", ErrLeftover, aside, err)
 	}
 	return nil
 }

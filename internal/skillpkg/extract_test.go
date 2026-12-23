@@ -1,6 +1,7 @@
 package skillpkg
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -125,6 +126,11 @@ func TestReplace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Passes Validate, then fails while writing.
+	dup := buildTarGz(t, []tarEntry{
+		{name: "SKILL.md", mode: 0o644, body: []byte("a")},
+		{name: "SKILL.md", mode: 0o644, body: []byte("b")},
+	})
 	bad := buildTarGz(t, []tarEntry{{name: "other.md", mode: 0o644, body: []byte("x")}})
 
 	tests := []struct {
@@ -137,6 +143,7 @@ func TestReplace(t *testing.T) {
 		{name: "replaces the whole directory", tarball: good, existing: true, want: map[string]string{"SKILL.md": "new"}},
 		{name: "installs when nothing exists", tarball: good, want: map[string]string{"SKILL.md": "new"}},
 		{name: "invalid package keeps the existing install", tarball: bad, existing: true, wantErr: true, want: map[string]string{"SKILL.md": "old", "local.md": "mine"}},
+		{name: "extraction failure keeps the existing install", tarball: dup, existing: true, wantErr: true, want: map[string]string{"SKILL.md": "old", "local.md": "mine"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -173,5 +180,61 @@ func TestReplace(t *testing.T) {
 				t.Errorf("temporary directories left behind: %v", siblings)
 			}
 		})
+	}
+}
+
+func TestReplace_SymlinkTargetIsKept(t *testing.T) {
+	src := t.TempDir()
+	writeFile(t, src, "SKILL.md", []byte("new"))
+	tgz, err := Pack(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target := t.TempDir()
+	writeFile(t, target, "SKILL.md", []byte("working copy"))
+	dst := filepath.Join(t.TempDir(), "out")
+	if err := os.Symlink(target, dst); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+
+	if err := Replace(tgz, dst, DefaultLimits()); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(target, "SKILL.md")); string(got) != "working copy" {
+		t.Errorf("symlink target changed: %q", got)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "SKILL.md")); string(got) != "new" {
+		t.Errorf("installed content = %q, want new", got)
+	}
+}
+
+func TestReplace_UndeletablePreviousContents(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores directory permissions")
+	}
+	src := t.TempDir()
+	writeFile(t, src, "SKILL.md", []byte("new"))
+	tgz, err := Pack(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parent := t.TempDir()
+	dst := filepath.Join(parent, "out")
+	writeFile(t, dst, "locked/file", []byte("x"))
+	if err := os.Chmod(filepath.Join(dst, "locked"), 0o500); err != nil { //nolint:gosec // test needs a read-only dir
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		locked, _ := filepath.Glob(filepath.Join(parent, ".skillsctl-old-*", "old", "locked"))
+		for _, d := range locked {
+			_ = os.Chmod(d, 0o700)
+		}
+	})
+
+	if err := Replace(tgz, dst, DefaultLimits()); !errors.Is(err, ErrLeftover) {
+		t.Fatalf("got %v, want ErrLeftover", err)
+	}
+	if got, _ := os.ReadFile(filepath.Join(dst, "SKILL.md")); string(got) != "new" {
+		t.Errorf("installed content = %q, want new", got)
 	}
 }

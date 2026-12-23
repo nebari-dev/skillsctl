@@ -146,7 +146,7 @@ skillsctl install <name> --force
 
 Skills are installed as a directory under the skills directory (default `~/.claude/skills/<name>/`), with `SKILL.md` at the root alongside any supporting files (scripts, references, assets). Legacy single-file skills still install as just `SKILL.md`. After installing, the skill is immediately available in Claude Code sessions.
 
-Scripts that were executable when published stay executable. Skills published with skillsctl 0.2.4 or earlier, or from Windows, carry no executable bits: if running a script fails with `Permission denied`, invoke it through its interpreter (`bash <skill-dir>/script.sh`).
+Scripts that were executable when published stay executable. Skills published or installed with skillsctl 0.2.4 or earlier, or published from Windows, have no executable bits: if running a script fails with `Permission denied`, invoke it through its interpreter (`bash <skill-dir>/script.sh`).
 
 ## Publishing skills
 

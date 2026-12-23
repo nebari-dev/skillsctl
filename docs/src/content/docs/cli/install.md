@@ -89,7 +89,7 @@ If the target directory already exists, install refuses with an error. Pass `--f
 
 Single-file skills (legacy format) are still installed as a single `SKILL.md` file inside `<skills-dir>/<name>/`.
 
-Files that were executable when published are installed as `0700` and can be run directly. All other files are installed as `0600`. Skills published with CLI 0.2.4 or earlier, or from Windows, carry no executable bits, so run their scripts through an interpreter (`bash <skills-dir>/<name>/scripts/run.sh`).
+Files that were executable when published are installed as `0700` and can be run directly. All other files are installed as `0600`. Skills published or installed with CLI 0.2.4 or earlier, or published from Windows, have no executable bits, so run their scripts through an interpreter (`bash <skills-dir>/<name>/scripts/run.sh`).
 
 ## How it works
 
@@ -118,4 +118,4 @@ Install takes exactly one skill name. Either more than one name was given, or a 
 The target directory is missing. Create it manually or set a valid path with `skillsctl config set skills_dir PATH`.
 
 **Error: skill directory already exists: ...**
-A directory for this skill already exists at the install path. Pass `--force` to overwrite it.
+A directory for this skill already exists at the install path. Pass `--force` to replace it, which deletes any local files in it.

@@ -96,7 +96,11 @@ installs into the current directory.`,
 				if err != nil {
 					limits = skillpkg.DefaultLimits()
 				}
-				if err := installTarball(content, destDir, force, limits); err != nil {
+				err = installTarball(content, destDir, force, limits)
+				if errors.Is(err, skillpkg.ErrLeftover) {
+					// The new version is installed, so this is not a failure.
+					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %v\n", err)
+				} else if err != nil {
 					return err
 				}
 				installedPath = destDir

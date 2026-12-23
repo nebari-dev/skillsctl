@@ -16,7 +16,8 @@ import (
 )
 
 // Pack walks dir and produces a deterministic gzip-compressed tar archive.
-// Output is byte-identical for the same input across runs and hosts:
+// Output is byte-identical for the same contents and executable bits. Windows
+// reports no executable bits, so scripts packed there give a different archive:
 // entries are sorted by tar name, mtime is zeroed, uid/gid are zeroed,
 // uname/gname are empty, and modes are normalized (dirs 0755, files 0755 if
 // their owner can execute them and 0644 otherwise).
