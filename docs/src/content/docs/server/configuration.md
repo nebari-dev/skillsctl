@@ -11,6 +11,8 @@ The SkillsCtl server is configured entirely through environment variables. There
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `PORT` | `8080` | TCP port the server listens on |
+| `HEALTH_PORT` | none | Port on `127.0.0.1` that `skillsctl-server healthcheck` uses. It keeps answering when all connections on `PORT` are in use. The Helm chart sets it. |
+| `MAX_CONNECTIONS` | `512` | Number of connections that can be open at once on `PORT`. Others wait. `0` removes the limit. |
 | `DB_PATH` | `./skillsctl.db` | Path to the SQLite database file. Not used when `SKILLSCTL_DB_URL` is set. |
 | `DEV_MODE` | `false` | Set to "true" to run without authentication. Required when OIDC is not configured. |
 | `APP_VERSION` | `0.0.0` | Application version, used for seeding default skills. |
@@ -64,6 +66,12 @@ The current limits are published at `GET /limits` as JSON:
 ```
 
 This endpoint is unauthenticated and is used by the CLI to surface human-readable errors before uploading.
+
+## Connection limit
+
+The server keeps at most `MAX_CONNECTIONS` connections open, so that clients without a valid token cannot use up its memory. Further connections wait until one closes. An idle connection counts for up to two minutes after its last request. A connection that the server has closed counts until the client has received the whole response, for up to 30 seconds.
+
+Somebody can still open that many connections and keep other users out. If untrusted clients can reach the registry, put a proxy or ingress in front of it that limits connections and requests per client, and that reads the complete request headers before it connects to the server.
 
 ## Request header size
 

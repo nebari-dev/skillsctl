@@ -136,6 +136,15 @@ Helm merges your values into these defaults, so setting `podSecurityContext: {}`
 
 Raise the memory limit if you raise the [upload limits](/server/configuration/#upload-limits) or expect many large publishes and downloads at once: about 30 parallel downloads of maximum-size skills need close to 512Mi. To run without a limit, set `resources.limits.memory` to `null`.
 
+### Connections
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `server.port` | `8080` | Port of the server |
+| `server.maxConnections` | `512` | [Connections](/server/configuration/#connection-limit) that can be open at once in each pod. `0` removes the limit. |
+
+Raise the memory limit too if you raise `server.maxConnections`. Remove `image.tag` from your values before you upgrade the chart, or set it to `0.3.2` or later. The health checks of this chart do not work with older images. The old pod stops before the new one is ready, so the registry would be down.
+
 ### Private CA
 
 | Value | Default | Description |
@@ -270,7 +279,7 @@ helm repo update
 helm upgrade skillsctl nebari/skillsctl -f values.yaml
 ```
 
-Do not use `--reuse-values`. It leaves out values that a newer chart adds, and the chart stops with an error when they are missing. `--reset-then-reuse-values` (Helm 3.14 or later) works.
+Do not use `--reuse-values`. It leaves out values that a newer chart adds, and the chart stops with an error when it needs one that is missing. `--reset-then-reuse-values` (Helm 3.14 or later) works.
 
 ## Uninstalling
 
