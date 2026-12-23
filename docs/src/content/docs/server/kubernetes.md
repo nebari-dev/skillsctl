@@ -154,7 +154,7 @@ If a node fails, Kubernetes reschedules the pod once the volume can attach elsew
 If you followed earlier versions of this page and run several replicas on a `ReadWriteMany` volume:
 
 1. Set `replicaCount: 1` and keep your existing `persistence` values. The volume claim is immutable, so changing its access mode or storage class makes `helm upgrade` fail.
-2. Plan a move to block or node-local storage. That needs a new volume and a copy of the database file, taken while the server is stopped.
+2. Plan a move to block or node-local storage. That needs a new volume and a copy of the whole data directory, taken while the server is stopped. Copy `skillsctl.db-wal` and `skillsctl.db-shm` along with `skillsctl.db`: recent writes stay in the `-wal` file even after the server exits, and copying the database file alone loses them.
 
 ## Upgrading
 
