@@ -186,3 +186,57 @@ func TestPublish_MetadataFromFrontmatter(t *testing.T) {
 		})
 	}
 }
+
+func TestPublish_HiddenFiles(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		want    []string
+		notWant []string
+	}{
+		{
+			name: "skipped by default",
+			want: []string{"Packaging 1 file(s):\n  SKILL.md\n", "Skipping hidden files (use --include-hidden to publish them):\n  .env\n  .git/\n"},
+		},
+		{
+			name: "included on request", args: []string{"--include-hidden"},
+			want:    []string{"Packaging 3 file(s):\n  .env\n  .git/config\n  SKILL.md\n"},
+			notWant: []string{"Skipping"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ts := testutil.NewStubServer(t, nil)
+			dir := writeSkillDir(t)
+			if err := os.Mkdir(filepath.Join(dir, ".git"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{".env", ".git/config"} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte("secret"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var out, errOut bytes.Buffer
+			root := cmd.NewRootCmd()
+			root.SetOut(&out)
+			root.SetErr(&errOut)
+			root.SetArgs(append([]string{"publish", "--name", "my-skill", "--version", "1.0.0", "--description", "d", "--dir", dir, "--api-url", ts.URL}, tt.args...))
+			if err := root.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(errOut.String(), want) {
+					t.Errorf("stderr is missing %q:\n%s", want, errOut.String())
+				}
+			}
+			for _, notWant := range tt.notWant {
+				if strings.Contains(errOut.String(), notWant) {
+					t.Errorf("stderr should not contain %q:\n%s", notWant, errOut.String())
+				}
+			}
+			if !strings.HasPrefix(out.String(), "Published my-skill@1.0.0") {
+				t.Errorf("stdout = %q", out.String())
+			}
+		})
+	}
+}

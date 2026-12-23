@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 
 	"connectrpc.com/connect"
 	"github.com/spf13/cobra"
@@ -19,6 +20,8 @@ func addPublishCmd(root *cobra.Command) {
 		dirPath     string
 		tags        []string
 		changelog   string
+
+		includeHidden bool
 	)
 
 	publishCmd := &cobra.Command{
@@ -29,7 +32,8 @@ func addPublishCmd(root *cobra.Command) {
 The directory passed via --dir must contain SKILL.md at its root, opening
 with YAML frontmatter that sets the skill's name and description.
 Subdirectories (scripts/, references/, assets/) are packaged and
-preserved on install. Versions are immutable once published, so each
+preserved on install. Files and directories whose name starts with a dot
+are left out unless you pass --include-hidden. Versions are immutable once published, so each
 publish must use a new --version.`,
 		Example: `  # Publish the first version of a skill
   skillsctl publish --dir ./git-conventional --version 1.0.0
@@ -41,10 +45,12 @@ publish must use a new --version.`,
     --tag git --tag commits \
     --changelog "Add breaking-change detection"`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			content, err := skillpkg.Pack(dirPath)
+			pkg, err := skillpkg.PackDir(dirPath, includeHidden)
 			if err != nil {
 				return fmt.Errorf("pack %s: %w", dirPath, err)
 			}
+			content := pkg.Content
+			reportFiles(cmd.ErrOrStderr(), pkg)
 
 			name, description, err = publishMetadata(cmd.ErrOrStderr(), content, name, description)
 			if err != nil {
@@ -82,10 +88,34 @@ publish must use a new --version.`,
 	publishCmd.Flags().StringSliceVar(&tags, "tag", nil, "Tag for filtering in 'explore' (repeatable)")
 	publishCmd.Flags().StringVar(&changelog, "changelog", "", "Release notes for this version")
 
+	publishCmd.Flags().BoolVar(&includeHidden, "include-hidden", false, "Also package files and directories whose name starts with a dot, such as .env and .git")
+
 	_ = publishCmd.MarkFlagRequired("version")
 	_ = publishCmd.MarkFlagRequired("dir")
 
 	root.AddCommand(publishCmd)
+}
+
+// reportFiles lists what is about to be uploaded, because it cannot be changed
+// afterwards. Names are quoted if they contain control characters.
+func reportFiles(w io.Writer, pkg *skillpkg.Package) {
+	fmt.Fprintf(w, "Packaging %d file(s):\n", len(pkg.Files))
+	for _, name := range pkg.Files {
+		fmt.Fprintf(w, "  %s\n", printable(name))
+	}
+	if len(pkg.Skipped) > 0 {
+		fmt.Fprintln(w, "Skipping hidden files (use --include-hidden to publish them):")
+		for _, name := range pkg.Skipped {
+			fmt.Fprintf(w, "  %s\n", printable(name))
+		}
+	}
+}
+
+func printable(name string) string {
+	if q := strconv.Quote(name); q != `"`+name+`"` {
+		return q
+	}
+	return name
 }
 
 // publishMetadata fills in the name and description that were not passed as
