@@ -60,10 +60,9 @@ func New(skillStore store.Repository, authValidator auth.TokenValidator, authCfg
 	path, handler := skillsctlv1connect.NewRegistryServiceHandler(
 		registry.NewService(skillStore, registry.WithLimits(cfg.limits)),
 		connect.WithInterceptors(interceptor),
-		// The request is read before the interceptor checks the token.
 		connect.WithReadMaxBytes(maxRequestBytes(cfg.limits)),
 	)
-	mux.Handle(path, handler)
+	mux.Handle(path, auth.RequireToken(authValidator, handler))
 
 	wrapped := auth.NewAllowlistMiddleware([]string{"/healthz", "/auth/config", "/limits", "/status"}, mux)
 	return &Server{handler: wrapped}
@@ -74,8 +73,11 @@ func New(skillStore store.Repository, authValidator auth.TokenValidator, authCfg
 func maxRequestBytes(l skillpkg.Limits) int {
 	const metadataBytes = 1 << 20 // the fields other than the content
 	content := max(l.MaxPackedBytes, l.MaxFileBytes)
-	if l.MaxPackedBytes <= 0 || l.MaxFileBytes <= 0 || content > math.MaxInt32 {
+	if l.MaxPackedBytes <= 0 || l.MaxFileBytes <= 0 {
 		return 0
+	}
+	if content > math.MaxInt32/2 {
+		return math.MaxInt32
 	}
 	// JSON clients send the content as base64, which is a third larger.
 	return int(content/3*4) + metadataBytes

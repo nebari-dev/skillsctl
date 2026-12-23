@@ -48,7 +48,7 @@ Switching an existing server from SQLite to PostgreSQL does not copy its skills.
 | `LIMITS_MAX_FILES` | `100` | Maximum number of files in a skill package. |
 | `LIMITS_MAX_FILE_BYTES` | `1048576` (1 MB) | Maximum size of any single file in a skill package. |
 
-A skill uploaded as a single `SKILL.md` must fit in `LIMITS_MAX_FILE_BYTES`. The server also stops reading any request that is too large to hold a valid upload. Setting `LIMITS_MAX_PACKED_BYTES` or `LIMITS_MAX_FILE_BYTES` to `0` removes that protection.
+A skill uploaded as a single `SKILL.md` must fit in `LIMITS_MAX_FILE_BYTES`. The server also rejects any request that is too large to hold a valid upload. Setting `LIMITS_MAX_PACKED_BYTES` or `LIMITS_MAX_FILE_BYTES` to `0` removes that protection.
 
 The server re-validates every uploaded tarball against these limits and rejects packages that exceed them. It also rejects tarballs that are missing `SKILL.md` at the root, contain symlinks or hardlinks, use absolute paths, or include path components that traverse parent directories.
 

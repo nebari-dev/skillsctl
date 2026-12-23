@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -26,23 +27,36 @@ func NewInterceptor(v TokenValidator) connect.UnaryInterceptorFunc {
 				return next(ctx, req)
 			}
 
-			// CutPrefix handles both missing prefix and empty token in one check:
-			// "Bearer xyz" -> ("xyz", true), "Bearer " -> ("", true), "Basic x" -> ("", false)
-			token, ok := strings.CutPrefix(req.Header().Get("Authorization"), "Bearer ")
-			if !ok || token == "" {
-				// A nil error here yields an empty message, which clients then
-				// render as a blank failure with no hint to authenticate.
-				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing bearer token"))
+			if _, ok := ClaimsFromContext(ctx); ok {
+				return next(ctx, req) // RequireToken has checked the token
 			}
 
-			claims, err := v.Validate(ctx, token)
+			claims, err := authenticate(ctx, v, req.Header())
 			if err != nil {
-				// Return a generic message to avoid leaking OIDC error details to clients.
-				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid or expired token"))
+				return nil, err
 			}
 
 			ctx = WithClaims(ctx, claims)
 			return next(ctx, req)
 		}
 	}
+}
+
+// authenticate validates the bearer token in the request headers.
+func authenticate(ctx context.Context, v TokenValidator, header http.Header) (*Claims, *connect.Error) {
+	// CutPrefix handles both missing prefix and empty token in one check:
+	// "Bearer xyz" -> ("xyz", true), "Bearer " -> ("", true), "Basic x" -> ("", false)
+	token, ok := strings.CutPrefix(header.Get("Authorization"), "Bearer ")
+	if !ok || token == "" {
+		// A nil error here yields an empty message, which clients then
+		// render as a blank failure with no hint to authenticate.
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing bearer token"))
+	}
+
+	claims, err := v.Validate(ctx, token)
+	if err != nil {
+		// Return a generic message to avoid leaking OIDC error details to clients.
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("invalid or expired token"))
+	}
+	return claims, nil
 }
