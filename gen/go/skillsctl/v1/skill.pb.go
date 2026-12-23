@@ -196,17 +196,21 @@ func (x *Skill) GetUpstreamUrl() string {
 }
 
 type SkillVersion struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Version       string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	Changelog     string                 `protobuf:"bytes,2,opt,name=changelog,proto3" json:"changelog,omitempty"`
-	OciRef        string                 `protobuf:"bytes,3,opt,name=oci_ref,json=ociRef,proto3" json:"oci_ref,omitempty"`
-	Digest        string                 `protobuf:"bytes,4,opt,name=digest,proto3" json:"digest,omitempty"`
-	SizeBytes     int64                  `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	PublishedBy   string                 `protobuf:"bytes,6,opt,name=published_by,json=publishedBy,proto3" json:"published_by,omitempty"`
-	PublishedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
-	Draft         bool                   `protobuf:"varint,8,opt,name=draft,proto3" json:"draft,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Version     string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	Changelog   string                 `protobuf:"bytes,2,opt,name=changelog,proto3" json:"changelog,omitempty"`
+	OciRef      string                 `protobuf:"bytes,3,opt,name=oci_ref,json=ociRef,proto3" json:"oci_ref,omitempty"`
+	Digest      string                 `protobuf:"bytes,4,opt,name=digest,proto3" json:"digest,omitempty"`
+	SizeBytes   int64                  `protobuf:"varint,5,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	PublishedBy string                 `protobuf:"bytes,6,opt,name=published_by,json=publishedBy,proto3" json:"published_by,omitempty"`
+	PublishedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=published_at,json=publishedAt,proto3" json:"published_at,omitempty"`
+	Draft       bool                   `protobuf:"varint,8,opt,name=draft,proto3" json:"draft,omitempty"`
+	// The rest is only set on a version that was unpublished. Its content is gone.
+	UnpublishedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=unpublished_at,json=unpublishedAt,proto3" json:"unpublished_at,omitempty"`
+	UnpublishedBy   string                 `protobuf:"bytes,10,opt,name=unpublished_by,json=unpublishedBy,proto3" json:"unpublished_by,omitempty"` // email, or the login ID if there is none
+	UnpublishReason string                 `protobuf:"bytes,11,opt,name=unpublish_reason,json=unpublishReason,proto3" json:"unpublish_reason,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *SkillVersion) Reset() {
@@ -295,6 +299,27 @@ func (x *SkillVersion) GetDraft() bool {
 	return false
 }
 
+func (x *SkillVersion) GetUnpublishedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UnpublishedAt
+	}
+	return nil
+}
+
+func (x *SkillVersion) GetUnpublishedBy() string {
+	if x != nil {
+		return x.UnpublishedBy
+	}
+	return ""
+}
+
+func (x *SkillVersion) GetUnpublishReason() string {
+	if x != nil {
+		return x.UnpublishReason
+	}
+	return ""
+}
+
 var File_skillsctl_v1_skill_proto protoreflect.FileDescriptor
 
 const file_skillsctl_v1_skill_proto_rawDesc = "" +
@@ -314,7 +339,7 @@ const file_skillsctl_v1_skill_proto_rawDesc = "" +
 	"\x06source\x18\t \x01(\x0e2\x19.skillsctl.v1.SkillSourceR\x06source\x12%\n" +
 	"\x0emarketplace_id\x18\n" +
 	" \x01(\tR\rmarketplaceId\x12!\n" +
-	"\fupstream_url\x18\v \x01(\tR\vupstreamUrl\"\x8e\x02\n" +
+	"\fupstream_url\x18\v \x01(\tR\vupstreamUrl\"\xa3\x03\n" +
 	"\fSkillVersion\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\x1c\n" +
 	"\tchangelog\x18\x02 \x01(\tR\tchangelog\x12\x17\n" +
@@ -324,7 +349,11 @@ const file_skillsctl_v1_skill_proto_rawDesc = "" +
 	"size_bytes\x18\x05 \x01(\x03R\tsizeBytes\x12!\n" +
 	"\fpublished_by\x18\x06 \x01(\tR\vpublishedBy\x12=\n" +
 	"\fpublished_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vpublishedAt\x12\x14\n" +
-	"\x05draft\x18\b \x01(\bR\x05draft*b\n" +
+	"\x05draft\x18\b \x01(\bR\x05draft\x12A\n" +
+	"\x0eunpublished_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\runpublishedAt\x12%\n" +
+	"\x0eunpublished_by\x18\n" +
+	" \x01(\tR\runpublishedBy\x12)\n" +
+	"\x10unpublish_reason\x18\v \x01(\tR\x0funpublishReason*b\n" +
 	"\vSkillSource\x12\x1c\n" +
 	"\x18SKILL_SOURCE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SKILL_SOURCE_INTERNAL\x10\x01\x12\x1a\n" +
@@ -357,11 +386,12 @@ var file_skillsctl_v1_skill_proto_depIdxs = []int32{
 	3, // 1: skillsctl.v1.Skill.updated_at:type_name -> google.protobuf.Timestamp
 	0, // 2: skillsctl.v1.Skill.source:type_name -> skillsctl.v1.SkillSource
 	3, // 3: skillsctl.v1.SkillVersion.published_at:type_name -> google.protobuf.Timestamp
-	4, // [4:4] is the sub-list for method output_type
-	4, // [4:4] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	3, // 4: skillsctl.v1.SkillVersion.unpublished_at:type_name -> google.protobuf.Timestamp
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_skillsctl_v1_skill_proto_init() }

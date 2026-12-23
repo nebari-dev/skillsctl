@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 )
@@ -18,6 +19,34 @@ var ErrAlreadyExists = errors.New("already exists")
 var ErrPermissionDenied = errors.New("permission denied")
 var ErrDigestMismatch = errors.New("digest mismatch")
 
+// ErrUnpublished matches every UnpublishedError.
+var ErrUnpublished = errors.New("unpublished")
+
+// UnpublishedError is returned for content that existed but was unpublished.
+type UnpublishedError struct {
+	Name string
+	// Version is the record of the version. It is nil if the latest version was
+	// requested and the skill has none left.
+	Version *skillsctlv1.SkillVersion
+}
+
+func (e *UnpublishedError) Error() string {
+	if e.Version == nil {
+		return fmt.Sprintf("every version of %s was unpublished", e.Name)
+	}
+	return fmt.Sprintf("%s@%s was unpublished", e.Name, e.Version.Version)
+}
+
+func (e *UnpublishedError) Is(target error) bool { return target == ErrUnpublished }
+
+// Unpublish says what to unpublish, and who does it.
+type Unpublish struct {
+	Name, Version string
+	Actor         string // must be the owner of the skill, unless Admin is set
+	Admin         bool
+	By, Reason    string // kept in the record
+}
+
 // Repository defines the interface for skill persistence.
 // This is the data abstraction layer between database implementations and
 // application logic. All database access flows through this interface.
@@ -25,8 +54,13 @@ var ErrDigestMismatch = errors.New("digest mismatch")
 // Implementations: Memory (dev/test) and sqlstore (production). See the package
 // documentation for how a database is chosen.
 type Repository interface {
+	// ListSkills leaves out skills that have no versions left.
 	ListSkills(ctx context.Context, tags []string, sourceFilter skillsctlv1.SkillSource, pageSize int32, pageToken string) ([]*skillsctlv1.Skill, string, error)
+	// GetSkill also returns the versions that were unpublished.
 	GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error)
 	CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error
 	GetSkillContent(ctx context.Context, name string, version string, digest string) ([]byte, *skillsctlv1.SkillVersion, error)
+	// Unpublish erases the content of a version and returns the record that is
+	// left. The version number stays taken, and the name stays with its owner.
+	Unpublish(ctx context.Context, u Unpublish) ([]*skillsctlv1.SkillVersion, error)
 }

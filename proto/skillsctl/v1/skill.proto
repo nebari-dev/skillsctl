@@ -34,4 +34,9 @@ message SkillVersion {
   string published_by = 6;
   google.protobuf.Timestamp published_at = 7;
   bool draft = 8;
+
+  // The rest is only set on a version that was unpublished. Its content is gone.
+  google.protobuf.Timestamp unpublished_at = 9;
+  string unpublished_by = 10; // email, or the login ID if there is none
+  string unpublish_reason = 11;
 }

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -88,7 +89,7 @@ func (r *Repository) ListSkills(ctx context.Context, tags []string, sourceFilter
 	}
 
 	query := `SELECT name, description, owner, tags, latest_version, install_count, created_at, updated_at, source, marketplace_id, upstream_url FROM {skills}`
-	var conditions []string
+	conditions := []string{"latest_version <> ''"} // empty when every version was unpublished
 	var args []any
 
 	if sourceFilter != skillsctlv1.SkillSource_SKILL_SOURCE_UNSPECIFIED {
@@ -106,9 +107,7 @@ func (r *Repository) ListSkills(ctx context.Context, tags []string, sourceFilter
 		conditions = append(conditions, r.dialect.AnyTag(strings.Join(placeholders, ",")))
 	}
 
-	if len(conditions) > 0 {
-		query += " WHERE " + strings.Join(conditions, " AND ")
-	}
+	query += " WHERE " + strings.Join(conditions, " AND ")
 
 	query += " ORDER BY updated_at DESC"
 
@@ -156,12 +155,26 @@ func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Sk
 		return nil, nil, fmt.Errorf("get skill %s: %w", name, err)
 	}
 
-	rows, err := r.db.QueryContext(ctx,
-		r.sql(`SELECT version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft FROM {versions} WHERE skill_name = ? ORDER BY published_at DESC`),
+	versions, err := r.versions(ctx, r.db, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	return skill, versions, nil
+}
+
+// queryer is satisfied by both *sql.DB and *sql.Tx.
+type queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+// versions returns every version of a skill, the most recently published first.
+func (r *Repository) versions(ctx context.Context, q queryer, name string) ([]*skillsctlv1.SkillVersion, error) {
+	rows, err := q.QueryContext(ctx,
+		r.sql(`SELECT `+versionColumns+` FROM {versions} WHERE skill_name = ? ORDER BY published_at DESC`),
 		name,
 	)
 	if err != nil {
-		return nil, nil, fmt.Errorf("get skill versions %s: %w", name, err)
+		return nil, fmt.Errorf("get skill versions %s: %w", name, err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -169,15 +182,14 @@ func (r *Repository) GetSkill(ctx context.Context, name string) (*skillsctlv1.Sk
 	for rows.Next() {
 		v, err := scanVersion(rows)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		versions = append(versions, v)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, fmt.Errorf("get skill versions rows %s: %w", name, err)
+		return nil, fmt.Errorf("get skill versions rows %s: %w", name, err)
 	}
-
-	return skill, versions, nil
+	return versions, nil
 }
 
 func (r *Repository) CreateSkillVersion(ctx context.Context, skill *skillsctlv1.Skill, version *skillsctlv1.SkillVersion, content []byte) error {
@@ -293,8 +305,7 @@ func (r *Repository) insertSkill(ctx context.Context, tx *sql.Tx, skill *skillsc
 func (r *Repository) GetSkillContent(ctx context.Context, name string, version string, digest string) ([]byte, *skillsctlv1.SkillVersion, error) {
 	// Build query - use a subquery to resolve latest version atomically when
 	// version is empty, avoiding a TOCTOU race between two separate reads.
-	query := `SELECT version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft, content
-		 FROM {versions} WHERE skill_name = ?`
+	query := `SELECT ` + versionColumns + `, content FROM {versions} WHERE skill_name = ?`
 	var args []any
 	args = append(args, name)
 
@@ -306,18 +317,19 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 		args = append(args, version)
 	}
 
-	var (
-		v           skillsctlv1.SkillVersion
-		content     []byte
-		publishedAt string
-		draft       bool
-	)
-	err := r.db.QueryRowContext(ctx, r.sql(query), args...).Scan(
-		&v.Version, &v.Changelog, &v.OciRef, &v.Digest, &v.SizeBytes, &v.PublishedBy, &publishedAt, &draft, &content,
-	)
-
+	var content []byte
+	v, err := scanVersion(r.db.QueryRowContext(ctx, r.sql(query), args...), &content)
 	if errors.Is(err, sql.ErrNoRows) {
 		if version == "" {
+			// The skill exists without a latest version if all were unpublished.
+			var latest string
+			err := r.db.QueryRowContext(ctx, r.sql(`SELECT latest_version FROM {skills} WHERE name = ?`), name).Scan(&latest)
+			if err == nil && latest == "" {
+				return nil, nil, &store.UnpublishedError{Name: name}
+			}
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return nil, nil, fmt.Errorf("get latest version: %w", err)
+			}
 			return nil, nil, fmt.Errorf("%w: %s (no version available)", store.ErrNotFound, name)
 		}
 		return nil, nil, fmt.Errorf("%w: %s@%s", store.ErrNotFound, name, version)
@@ -326,13 +338,8 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 		return nil, nil, fmt.Errorf("get skill content: %w", err)
 	}
 
-	v.Draft = draft
-	if publishedAt != "" {
-		t, err := parseTimestamp(publishedAt)
-		if err != nil {
-			return nil, nil, fmt.Errorf("parse published_at: %w", err)
-		}
-		v.PublishedAt = t
+	if v.UnpublishedAt != nil {
+		return nil, nil, &store.UnpublishedError{Name: name, Version: v}
 	}
 
 	if content == nil {
@@ -343,7 +350,63 @@ func (r *Repository) GetSkillContent(ctx context.Context, name string, version s
 		return nil, nil, fmt.Errorf("%w: expected %s, got %s", store.ErrDigestMismatch, digest, v.Digest)
 	}
 
-	return content, &v, nil
+	return content, v, nil
+}
+
+func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skillsctlv1.SkillVersion, error) {
+	tx, err := r.db.BeginTx(ctx, &sql.TxOptions{Isolation: r.dialect.Isolation})
+	if err != nil {
+		return nil, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck
+
+	// Publishing takes the same lock, so neither misses the other's change to
+	// which version is latest.
+	var owner string
+	err = tx.QueryRowContext(ctx, r.sql(`SELECT owner FROM {skills} WHERE name = ?{lock}`), u.Name).Scan(&owner)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, fmt.Errorf("%w: %s", store.ErrNotFound, u.Name)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("lock skill: %w", err)
+	}
+	if !u.Admin && owner != u.Actor {
+		return nil, fmt.Errorf("%w: not the owner of skill %q", store.ErrPermissionDenied, u.Name)
+	}
+
+	isTarget := func(v *skillsctlv1.SkillVersion) bool { return v.Version == u.Version }
+	versions, err := r.versions(ctx, tx, u.Name)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(versions, isTarget)
+	if i < 0 {
+		return nil, fmt.Errorf("%w: %s@%s", store.ErrNotFound, u.Name, u.Version)
+	}
+	if versions[i].UnpublishedAt != nil {
+		return nil, &store.UnpublishedError{Name: u.Name, Version: versions[i]}
+	}
+
+	_, err = tx.ExecContext(ctx,
+		r.sql(`UPDATE {versions} SET content = NULL, unpublished_at = {now}, unpublished_by = ?, unpublish_reason = ? WHERE skill_name = ? AND version = ?`),
+		u.By, u.Reason, u.Name, u.Version,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("unpublish version: %w", err)
+	}
+	// Read the records again for the time the database set.
+	versions, err = r.versions(ctx, tx, u.Name)
+	if err != nil {
+		return nil, err
+	}
+	_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET latest_version = ? WHERE name = ?`), store.LatestVersion(versions), u.Name)
+	if err != nil {
+		return nil, fmt.Errorf("update latest_version: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("commit: %w", err)
+	}
+	return slices.DeleteFunc(versions, func(v *skillsctlv1.SkillVersion) bool { return !isTarget(v) }), nil
 }
 
 // scanner is satisfied by both *sql.Row and *sql.Rows.
@@ -398,14 +461,21 @@ func scanSkillFields(sc scanner) (*skillsctlv1.Skill, error) {
 	return skill, nil
 }
 
-func scanVersion(rows *sql.Rows) (*skillsctlv1.SkillVersion, error) {
+// versionColumns are the columns that scanVersion reads.
+const versionColumns = `version, changelog, oci_ref, digest, size_bytes, published_by, published_at, draft, unpublished_at, unpublished_by, unpublish_reason`
+
+// scanVersion reads versionColumns, and any columns after them into more.
+func scanVersion(sc scanner, more ...any) (*skillsctlv1.SkillVersion, error) {
 	var (
 		version, changelog, ociRef, digest, publishedBy string
 		sizeBytes                                       int64
 		publishedAt                                     string
 		draft                                           bool
+		unpublishedAt                                   sql.NullString
+		unpublishedBy, reason                           string
 	)
-	if err := rows.Scan(&version, &changelog, &ociRef, &digest, &sizeBytes, &publishedBy, &publishedAt, &draft); err != nil {
+	dest := []any{&version, &changelog, &ociRef, &digest, &sizeBytes, &publishedBy, &publishedAt, &draft, &unpublishedAt, &unpublishedBy, &reason}
+	if err := sc.Scan(append(dest, more...)...); err != nil {
 		return nil, fmt.Errorf("scan version: %w", err)
 	}
 
@@ -417,6 +487,9 @@ func scanVersion(rows *sql.Rows) (*skillsctlv1.SkillVersion, error) {
 		SizeBytes:   sizeBytes,
 		PublishedBy: publishedBy,
 		Draft:       draft,
+
+		UnpublishedBy:   unpublishedBy,
+		UnpublishReason: reason,
 	}
 
 	if publishedAt != "" {
@@ -425,6 +498,13 @@ func scanVersion(rows *sql.Rows) (*skillsctlv1.SkillVersion, error) {
 			return nil, fmt.Errorf("parse published_at: %w", err)
 		}
 		v.PublishedAt = t
+	}
+	if unpublishedAt.Valid {
+		t, err := parseTimestamp(unpublishedAt.String)
+		if err != nil {
+			return nil, fmt.Errorf("parse unpublished_at: %w", err)
+		}
+		v.UnpublishedAt = t
 	}
 
 	return v, nil

@@ -3,7 +3,11 @@ package store
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 )
@@ -48,6 +52,9 @@ func (m *Memory) ListSkills(_ context.Context, tags []string, sourceFilter skill
 		}
 		if len(tags) > 0 && !hasAnyTag(s.Tags, tags) {
 			continue
+		}
+		if s.LatestVersion == "" && len(m.versions[s.Name]) > 0 {
+			continue // every version was unpublished
 		}
 		result = append(result, s)
 	}
@@ -139,12 +146,18 @@ func (m *Memory) GetSkillContent(_ context.Context, name string, version string,
 
 	// If version is empty, resolve to latest.
 	if version == "" {
+		if skill.LatestVersion == "" && len(m.versions[name]) > 0 {
+			return nil, nil, &UnpublishedError{Name: name}
+		}
 		version = skill.LatestVersion
 	}
 
 	// Find the version.
 	for _, v := range m.versions[name] {
 		if v.meta.Version == version {
+			if v.meta.UnpublishedAt != nil {
+				return nil, nil, &UnpublishedError{Name: name, Version: v.meta}
+			}
 			if v.content == nil {
 				return nil, nil, fmt.Errorf("%w: content for %s@%s", ErrNotFound, name, version)
 			}
@@ -156,6 +169,43 @@ func (m *Memory) GetSkillContent(_ context.Context, name string, version string,
 	}
 
 	return nil, nil, fmt.Errorf("%w: version %s of skill %s", ErrNotFound, version, name)
+}
+
+func (m *Memory) Unpublish(_ context.Context, u Unpublish) ([]*skillsctlv1.SkillVersion, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	i := slices.IndexFunc(m.skills, func(s *skillsctlv1.Skill) bool { return s.Name == u.Name })
+	if i < 0 {
+		return nil, fmt.Errorf("%w: %s", ErrNotFound, u.Name)
+	}
+	skill := m.skills[i]
+	if !u.Admin && skill.Owner != u.Actor {
+		return nil, fmt.Errorf("%w: not the owner of skill %q", ErrPermissionDenied, u.Name)
+	}
+
+	versions := m.versions[u.Name]
+	i = slices.IndexFunc(versions, func(v memoryVersion) bool { return v.meta.Version == u.Version })
+	if i < 0 {
+		return nil, fmt.Errorf("%w: version %s of skill %s", ErrNotFound, u.Version, u.Name)
+	}
+	if versions[i].meta.UnpublishedAt != nil {
+		return nil, &UnpublishedError{Name: u.Name, Version: versions[i].meta}
+	}
+
+	// Earlier callers can still hold the old record, so change a copy.
+	record := proto.CloneOf(versions[i].meta)
+	record.UnpublishedAt = timestamppb.Now()
+	record.UnpublishedBy = u.By
+	record.UnpublishReason = u.Reason
+	versions[i] = memoryVersion{meta: record}
+
+	all := make([]*skillsctlv1.SkillVersion, len(versions))
+	for i, v := range versions {
+		all[i] = v.meta
+	}
+	skill.LatestVersion = LatestVersion(all)
+	return []*skillsctlv1.SkillVersion{record}, nil
 }
 
 func hasAnyTag(skillTags, filterTags []string) bool {
