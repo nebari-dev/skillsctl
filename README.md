@@ -13,7 +13,7 @@ A CLI tool and backend registry for discovering, installing, and publishing [Cla
 
 ### Shell script (macOS/Linux)
 
-    curl -sSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | bash
+    curl -fsSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | bash
 
 ### Go
 

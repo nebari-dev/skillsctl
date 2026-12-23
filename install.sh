@@ -32,14 +32,19 @@ case "$ARCH" in
     ;;
 esac
 
-# Fetch latest version
-echo "Fetching latest release..."
-VERSION=$(curl -sL "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')
+# Use the requested version, or look up the latest
+VERSION="${SKILLSCTL_VERSION:-}"
+if [ -z "$VERSION" ]; then
+  echo "Fetching latest release..."
+  VERSION=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep '"tag_name"' | sed -E 's/.*"([^"]+)".*/\1/')
+fi
 if [ -z "$VERSION" ]; then
   echo "Failed to fetch latest version. Check https://github.com/$REPO/releases"
+  echo "or set SKILLSCTL_VERSION to install a specific one."
   exit 1
 fi
 VERSION_NUM="${VERSION#v}"
+VERSION="v$VERSION_NUM"
 
 echo "Installing skillsctl $VERSION for ${OS}/${ARCH}..."
 
@@ -51,17 +56,17 @@ CHECKSUMS_URL="https://github.com/$REPO/releases/download/${VERSION}/checksums.t
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-curl -sL "$URL" -o "$TMPDIR/$ARCHIVE" || {
+curl -fsSL "$URL" -o "$TMPDIR/$ARCHIVE" || {
   echo "Download failed: $URL"
   exit 1
 }
-curl -sL "$CHECKSUMS_URL" -o "$TMPDIR/checksums.txt" || {
+curl -fsSL "$CHECKSUMS_URL" -o "$TMPDIR/checksums.txt" || {
   echo "Failed to download checksums"
   exit 1
 }
 
 # Verify checksum
-EXPECTED=$(grep "$ARCHIVE" "$TMPDIR/checksums.txt" | awk '{print $1}')
+EXPECTED=$(awk -v archive="$ARCHIVE" '$2 == archive {print $1}' "$TMPDIR/checksums.txt")
 if [ -z "$EXPECTED" ]; then
   echo "Archive not found in checksums file"
   exit 1
@@ -72,8 +77,8 @@ if command -v sha256sum > /dev/null 2>&1; then
 elif command -v shasum > /dev/null 2>&1; then
   ACTUAL=$(shasum -a 256 "$TMPDIR/$ARCHIVE" | awk '{print $1}')
 else
-  echo "Warning: no sha256sum or shasum found, skipping checksum verification"
-  ACTUAL="$EXPECTED"
+  echo "Cannot verify the download: neither sha256sum nor shasum was found. Install one and try again."
+  exit 1
 fi
 
 if [ "$ACTUAL" != "$EXPECTED" ]; then

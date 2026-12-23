@@ -14,6 +14,7 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - run: go mod tidy -diff
       - run: go test ./... -race -coverprofile=coverage.out
       - uses: actions/upload-artifact@v7
         with:
