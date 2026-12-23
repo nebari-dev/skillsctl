@@ -92,6 +92,24 @@ if [ "$ACTUAL" != "$EXPECTED" ]; then
   exit 1
 fi
 
+# Verify who built the archive. checksums.txt comes from the same place as the
+# archive, so it cannot show that.
+if [ -n "${SKILLSCTL_SKIP_ATTESTATION:-}" ]; then
+  echo "Not checked who built this release: SKILLSCTL_SKIP_ATTESTATION is set."
+elif ! gh auth token --hostname github.com > /dev/null 2>&1 ||
+  ! gh attestation verify --help 2>&1 | grep -q -e --source-ref; then
+  echo "Not checked who built this release. That needs the GitHub CLI (gh) 2.68 or newer, logged in."
+elif gh attestation verify "$TMPDIR/$ARCHIVE" --hostname github.com --repo "$REPO" \
+  --signer-workflow "$REPO/.github/workflows/release.yml" --source-ref "refs/tags/$VERSION" > "$TMPDIR/gh.log" 2>&1; then
+  echo "Verified that the release workflow of $REPO built this archive."
+else
+  cat "$TMPDIR/gh.log"
+  echo "Could not verify who built this archive, so it was not installed."
+  echo "If the error above is about your login or network, fix that and try again."
+  echo "Releases up to 0.2.4 cannot be verified. To install anyway, set SKILLSCTL_SKIP_ATTESTATION=1."
+  exit 1
+fi
+
 # Extract
 tar -xzf "$TMPDIR/$ARCHIVE" -C "$TMPDIR"
 
