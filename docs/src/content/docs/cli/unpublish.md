@@ -46,7 +46,9 @@ These stay:
 - The record of the version: its number, digest, changelog and publisher. The description and tags of the skill stay too. If you put a secret in one of these, unpublishing doesn't remove it.
 - Copies that people have installed.
 - Backups of the registry's database.
-- On PostgreSQL, the old content can stay in the database's files until PostgreSQL reuses the space. On SQLite, the server overwrites it. If another program is reading the database at that moment, that happens later and the server logs it.
+- On PostgreSQL, the old content can stay in the database's files until PostgreSQL reuses the space. On SQLite, the server overwrites it. If that fails, the server logs that the content remains, and tries again the next time it starts or a version is unpublished.
+
+The first time a version is unpublished on SQLite, the server rewrites the whole database, because releases up to 0.3.2 left stray copies in it. Other requests wait until that is done. It needs free space next to the database, up to twice the size of the database.
 
 If the version contained a secret, replace the secret. Someone may have installed the version before you removed it.
 

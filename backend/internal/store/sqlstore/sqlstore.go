@@ -366,8 +366,8 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 
 	// Publishing takes the same lock, so neither misses the other's change to
 	// which version is latest.
-	var owner string
-	err = tx.QueryRowContext(ctx, r.sql(`SELECT owner FROM {skills} WHERE name = ?{lock}`), u.Name).Scan(&owner)
+	var owner, latest string
+	err = tx.QueryRowContext(ctx, r.sql(`SELECT owner, latest_version FROM {skills} WHERE name = ?{lock}`), u.Name).Scan(&owner, &latest)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", store.ErrNotFound, u.Name)
 	}
@@ -403,9 +403,11 @@ func (r *Repository) Unpublish(ctx context.Context, u store.Unpublish) ([]*skill
 	if err != nil {
 		return nil, err
 	}
-	_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET latest_version = ? WHERE name = ?`), store.LatestVersion(versions), u.Name)
-	if err != nil {
-		return nil, fmt.Errorf("update latest_version: %w", err)
+	if u.Version == latest {
+		_, err = tx.ExecContext(ctx, r.sql(`UPDATE {skills} SET latest_version = ? WHERE name = ?`), store.LatestVersion(versions), u.Name)
+		if err != nil {
+			return nil, fmt.Errorf("update latest_version: %w", err)
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, fmt.Errorf("commit: %w", err)

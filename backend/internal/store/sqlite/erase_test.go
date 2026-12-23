@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 
@@ -89,7 +90,11 @@ func TestUnpublishErasesContent(t *testing.T) {
 			var logged bytes.Buffer
 			log.SetOutput(&logged)
 			defer log.SetOutput(os.Stderr)
+			start := time.Now()
 			unpublish("1.0.0")
+			if took := time.Since(start); took > 3*time.Second {
+				t.Errorf("took %v, and every other request waits for it", took)
+			}
 			if got := onDisk(); got != tt.wantRemain {
 				t.Errorf("content still on disk = %v, want %v", got, tt.wantRemain)
 			}

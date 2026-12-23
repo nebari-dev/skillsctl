@@ -17,6 +17,7 @@ import (
 // RunUnpublish checks unpublishing. newDB is the same as for Run.
 func RunUnpublish(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
 	t.Run("Steps", func(t *testing.T) { testUnpublishSteps(t, newDB) })
+	t.Run("EqualVersions", func(t *testing.T) { testUnpublishEqualVersions(t, newDB) })
 	t.Run("Record", func(t *testing.T) { testUnpublishRecord(t, newDB) })
 	t.Run("Concurrent", func(t *testing.T) { testConcurrentUnpublish(t, newDB) })
 }
@@ -196,6 +197,29 @@ func testUnpublishRecord(t *testing.T, newDB func(t *testing.T) [2]store.Reposit
 	}
 	if !after.UpdatedAt.AsTime().Equal(updatedAt) || after.Description != "a demo" || !reflect.DeepEqual(after.Tags, []string{"go"}) {
 		t.Errorf("the skill changed: %v", after)
+	}
+}
+
+// 1.0.0 and v1.0.0 have the same precedence, so the first one published stays
+// latest. Removing another version must not change that.
+func testUnpublishEqualVersions(t *testing.T, newDB func(t *testing.T) [2]store.Repository) {
+	ctx := context.Background()
+	repo := newDB(t)[0]
+	for _, v := range []string{"1.0.0", "v1.0.0", "0.9.0"} {
+		if err := (publish{name: "demo", version: v, owner: "ann"}).to(repo); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Millisecond) // versions are ordered by time
+	}
+	if _, err := repo.Unpublish(ctx, store.Unpublish{Name: "demo", Version: "0.9.0", Actor: "ann"}); err != nil {
+		t.Fatal(err)
+	}
+	skill, _, err := repo.GetSkill(ctx, "demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if skill.LatestVersion != "1.0.0" {
+		t.Errorf("latest = %q, want 1.0.0", skill.LatestVersion)
 	}
 }
 

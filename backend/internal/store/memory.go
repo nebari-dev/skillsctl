@@ -204,7 +204,9 @@ func (m *Memory) Unpublish(_ context.Context, u Unpublish) ([]*skillsctlv1.Skill
 	for i, v := range versions {
 		all[i] = v.meta
 	}
-	skill.LatestVersion = LatestVersion(all)
+	if u.Version == skill.LatestVersion {
+		skill.LatestVersion = LatestVersion(all)
+	}
 	return []*skillsctlv1.SkillVersion{record}, nil
 }
 
