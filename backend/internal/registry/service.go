@@ -44,7 +44,8 @@ func NewService(repo store.Repository, opts ...Option) *Service {
 // internalError logs err and hides it from the client, because it can contain
 // details about the database.
 func internalError(action string, err error) error {
-	log.Printf("%s: %q", action, err.Error()) // quoted, because it can contain text from the client
+	// Both can contain text from the client, so they are quoted and cut off.
+	log.Printf("%.200s: %.500q", action, err.Error())
 	return connect.NewError(connect.CodeInternal, errors.New("internal error, see the server log"))
 }
 

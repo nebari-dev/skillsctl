@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"os"
 	"strings"
 	"testing"
 
@@ -73,8 +72,9 @@ func TestInternalErrorsStayOnTheServer(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var logged bytes.Buffer
+			old := log.Writer()
 			log.SetOutput(&logged)
-			t.Cleanup(func() { log.SetOutput(os.Stderr) })
+			t.Cleanup(func() { log.SetOutput(old) })
 
 			err := tt.call(registry.NewService(tt.repo))
 			if connect.CodeOf(err) != tt.wantCode {
@@ -87,5 +87,21 @@ func TestInternalErrorsStayOnTheServer(t *testing.T) {
 				t.Errorf("log = %q, want the detail in it: %v", logged.String(), wantLog)
 			}
 		})
+	}
+}
+
+func TestInternalErrorLogIsOneShortLine(t *testing.T) {
+	name := "a\nforged line" + strings.Repeat("\x00", 1<<20)
+	var logged bytes.Buffer
+	old := log.Writer()
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	svc := registry.NewService(failingRepo{getErr: errors.New("get skill " + name)})
+	if _, err := svc.GetSkill(context.Background(), connect.NewRequest(&skillsctlv1.GetSkillRequest{Name: name})); err == nil {
+		t.Fatal("want an error")
+	}
+	if lines := strings.Count(logged.String(), "\n"); lines != 1 || logged.Len() > 4096 {
+		t.Errorf("logged %d lines and %d bytes, want one short line", lines, logged.Len())
 	}
 }
