@@ -29,7 +29,7 @@ func addExploreCmd(root *cobra.Command) {
   # Only show skills published directly to this registry
   skillsctl explore --source internal`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			client := getClientCtx(cmd.Context())
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 
 			sourceFilter := skillsctlv1.SkillSource_SKILL_SOURCE_UNSPECIFIED
 			switch source {
@@ -62,7 +62,7 @@ func addExploreCmd(root *cobra.Command) {
   skillsctl explore show git-commit --verbose`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			client := getClientCtx(cmd.Context())
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 			skill, versions, err := client.GetSkill(context.Background(), args[0])
 			if err != nil {
 				return fmt.Errorf("skill not found: %w", err)

@@ -62,7 +62,7 @@ This prompts for:
 For registries that require authentication:
 
 1. Check auth status first: `skillsctl auth status`
-2. If expired or not logged in, ask the user: "Want me to run the login for you? I'll open the browser so you can authenticate."
+2. If expired, not logged in, no longer used, or logged in to a different registry, ask the user: "Want me to run the login for you? I'll open the browser so you can authenticate."
 3. If they agree, run `skillsctl auth login`, extract the URL from the output, and open it in the browser:
    ```bash
    xdg-open <url>   # Linux

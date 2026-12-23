@@ -42,6 +42,8 @@ Logged in as alice@example.com
 
 Prints the current authentication state. Exits with code 0 if a cached ID token is present and unexpired, or code 1 if no credentials exist or the ID token has expired.
 
+A login saved by v0.3.0 or earlier also exits with code 0, but the output says that it is no longer used and that you need to log in again.
+
 Note: `status` reports only what's in the credentials file - it does not attempt a silent refresh. A "session expired" result here does not necessarily mean `publish`/`install`/`explore` will fail, because those commands silently refresh before making an API call. Running one of them (or re-running `auth login`) will reconcile the state.
 
 ```bash
@@ -50,7 +52,8 @@ skillsctl auth status
 
 ```
 Logged in as alice@example.com
-Token expires: 2026-04-18 10:00:00 UTC
+Token expires at 2026-04-18 10:00:00 UTC
+Registry: https://skillsctl.example.com
 ```
 
 If not logged in:

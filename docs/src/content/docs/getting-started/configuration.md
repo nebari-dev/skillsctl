@@ -55,6 +55,8 @@ skillsctl config set api_url https://skills-staging.corp.example.com
 Updated api_url in /home/you/.config/skillsctl/config.yaml
 ```
 
+A login belongs to one registry. After changing `api_url`, run `skillsctl auth login` again if the new registry requires it.
+
 ## Configuration options
 
 | Key | Description | Default |

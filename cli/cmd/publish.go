@@ -51,7 +51,7 @@ publish must use a new --version.`,
 				return err
 			}
 
-			client := getClientCtx(cmd.Context())
+			client := getClientCtx(cmd.Context(), cmd.ErrOrStderr())
 
 			limits, err := client.GetLimits(cmd.Context())
 			if err != nil {

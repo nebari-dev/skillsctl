@@ -10,13 +10,15 @@ import (
 	skillsctlv1 "github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1"
 	"github.com/nebari-dev/skillsctl/gen/go/skillsctl/v1/skillsctlv1connect"
 
+	"github.com/nebari-dev/skillsctl/cli/internal/auth"
 	"github.com/nebari-dev/skillsctl/internal/skillpkg"
 )
 
 // ClientOption configures the API client.
 type ClientOption func(*Client)
 
-// WithToken sets the Bearer token for all requests.
+// WithToken sets the Bearer token for all requests. It is only sent to the
+// origin of the client's base URL.
 func WithToken(token string) ClientOption {
 	return func(c *Client) {
 		c.token = token
@@ -41,8 +43,9 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 	if c.token != "" {
 		httpClient = &http.Client{
 			Transport: &tokenRoundTripper{
-				base:  http.DefaultTransport,
-				token: c.token,
+				base:    http.DefaultTransport,
+				token:   c.token,
+				baseURL: baseURL,
 			},
 		}
 	}
@@ -52,11 +55,25 @@ func NewClient(baseURL string, opts ...ClientOption) *Client {
 }
 
 type tokenRoundTripper struct {
-	base  http.RoundTripper
-	token string
+	base    http.RoundTripper
+	token   string
+	baseURL string
 }
 
+// RoundTrip also runs for every redirect the client follows. Adding the header
+// here bypasses net/http's own rule of dropping it when the host changes, so the
+// destination has to be checked each time.
 func (t *tokenRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	origin, err := auth.Origin(t.baseURL)
+	if err == nil {
+		err = auth.CheckTokenDestination(origin, req.URL)
+	}
+	if err != nil {
+		if req.Body != nil {
+			_ = req.Body.Close() // RoundTrip must close the body, even on errors
+		}
+		return nil, err
+	}
 	req = req.Clone(req.Context())
 	req.Header.Set("Authorization", "Bearer "+t.token)
 	return t.base.RoundTrip(req)
