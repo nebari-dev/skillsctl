@@ -42,7 +42,7 @@ skillsctl install code-review@1.3.0 --digest sha256:abc123...
 
 The CLI hashes the content it downloads and compares the result with the pinned digest before writing anything, so installation fails if a compromised server returns altered content for a known version. Record the digest from a source other than the server you are guarding against, such as the publisher's `skillsctl publish` output.
 
-Without `--digest`, the CLI compares the content with the digest the server reports. That catches corruption in transit, but not a server that alters both the content and its reported digest.
+Without `--digest`, the CLI compares the content with the digest the server reports. That catches corruption in transit, but not a server that alters both the content and its reported digest. Copies of `skillsctl-usage` seeded by server versions up to 0.2.4 have no recorded digest, so they install unverified and cannot be pinned.
 
 ### OIDC authentication for publishing
 

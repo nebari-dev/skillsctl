@@ -39,12 +39,10 @@ skillsctl install git-commit@2.0.1 --digest sha256:a3f8c1d2e4b567890abcdef123456
 If the downloaded content does not match the digest, the install is aborted and nothing is written to disk:
 
 ```
-Error: digest mismatch
-  expected: sha256:a3f8c1d2e4b567890abcdef1234567890abcdef1234567890abcdef1234567890
-  got:      sha256:b9e1f23a4c678901bcdef2345678901bcdef2345678901bcdef2345678901bcde
+Error: digest mismatch for code-review@1.3.0. Content may have been tampered with
 ```
 
-You can get the expected digest from `skillsctl explore show <name>` or from the skill publisher.
+Get the expected digest from the skill publisher: `skillsctl publish` prints it.
 
 ## Where skills are stored
 

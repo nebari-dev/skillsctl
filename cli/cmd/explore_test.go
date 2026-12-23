@@ -33,6 +33,30 @@ func TestExploreCommand(t *testing.T) {
 	}
 }
 
+func TestExploreShow_VerboseRejectsAlteredContent(t *testing.T) {
+	ts := testutil.NewStubServerFrom(t, &testutil.StubRegistryService{
+		Skills:   testutil.SeedSkills(),
+		Content:  map[string][]byte{"data-pipeline": []byte("published")},
+		Tampered: map[string][]byte{"data-pipeline": []byte("altered-bytes")},
+	})
+
+	var out, errOut bytes.Buffer
+	root := cmd.NewRootCmd()
+	root.SetOut(&out)
+	root.SetErr(&errOut)
+	root.SetArgs([]string{"explore", "show", "data-pipeline", "--verbose", "--api-url", ts.URL})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if strings.Contains(out.String(), "altered-bytes") {
+		t.Errorf("unverified content was displayed:\n%s", out.String())
+	}
+	if !strings.Contains(errOut.String(), "digest mismatch") {
+		t.Errorf("expected a digest mismatch warning, got:\n%s", errOut.String())
+	}
+}
+
 func TestExploreShowCommand(t *testing.T) {
 	ts := testutil.NewStubServer(t, testutil.SeedSkills())
 

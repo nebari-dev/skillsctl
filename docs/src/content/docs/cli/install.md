@@ -105,8 +105,11 @@ No skill with that name exists in the registry. Use `skillsctl explore` to list 
 **Error: version "X" not found for skill "NAME"**
 The requested version does not exist. Use `skillsctl explore show NAME` to list available versions.
 
-**Error: digest mismatch: expected sha256:X, got sha256:Y**
-The downloaded content does not match the expected digest. The file was not written. Check that the digest value is correct.
+**Error: downloaded content of NAME failed verification, it may have been tampered with: digest mismatch: expected sha256:X, got sha256:Y**
+The server sent content that does not match the expected digest. Nothing was written. Treat this as a sign that the registry or the connection to it is compromised.
+
+**Error: digest mismatch for NAME@VERSION. Content may have been tampered with**
+The registry's recorded digest differs from the one passed to `--digest`. Nothing was written. Check that the digest value and version are correct.
 
 **Error: accepts 1 arg(s), received 2**
 Install takes exactly one skill name. Either more than one name was given, or a path was passed to `--project` with a space instead of an `=` - the space-separated form leaves the path as a second positional argument. Use `--project=/path/to/repo`.

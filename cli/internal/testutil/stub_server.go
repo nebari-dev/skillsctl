@@ -70,11 +70,11 @@ func (s *StubRegistryService) GetSkillContent(_ context.Context, req *connect.Re
 		return nil, connect.NewError(connect.CodeNotFound, nil)
 	}
 	digest := skillpkg.Digest(content)
-	if req.Msg.Digest != "" && req.Msg.Digest != digest {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("digest mismatch"))
-	}
 	if s.NoDigest {
 		digest = ""
+	}
+	if req.Msg.Digest != "" && req.Msg.Digest != digest {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("digest mismatch"))
 	}
 	if tampered, ok := s.Tampered[req.Msg.Name]; ok {
 		content = tampered

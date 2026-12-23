@@ -132,7 +132,7 @@ func TestInstall_VerifiesDownloadedContent(t *testing.T) {
 		{name: "pinned digest, server returns altered content", stub: testutil.StubRegistryService{Tampered: altered}, digest: skillpkg.Digest(published), wantErr: true},
 		{name: "no pin, altered content does not match reported digest", stub: testutil.StubRegistryService{Tampered: altered}, wantErr: true},
 		{name: "no pin, version has no recorded digest", stub: testutil.StubRegistryService{NoDigest: true}},
-		{name: "pinned digest, version has no recorded digest", stub: testutil.StubRegistryService{NoDigest: true}, digest: skillpkg.Digest(published)},
+		{name: "pinned digest, version has no recorded digest", stub: testutil.StubRegistryService{NoDigest: true}, digest: skillpkg.Digest(published), wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
