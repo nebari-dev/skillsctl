@@ -1,0 +1,11 @@
+version: 2
+updates:
+  # Keeps the commit pins in release.yml current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        # Major versions come as separate PRs: CI does not run release.yml.
+        update-types: [minor, patch]

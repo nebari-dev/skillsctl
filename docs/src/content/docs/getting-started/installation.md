@@ -33,6 +33,14 @@ The script installs the binary to `/usr/local/bin/skillsctl` by default. Set `IN
 curl -fsSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | INSTALL_DIR=$HOME/.local/bin bash
 ```
 
+Set `SKILLSCTL_VERSION` to install a specific release instead of the latest:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | SKILLSCTL_VERSION=0.2.4 bash
+```
+
+The script checks the archive against the release's `checksums.txt` and stops if it cannot. That detects a damaged download. To check who built a release, see [Verify a release](#verify-a-release).
+
 ## go install
 
 If you have Go 1.21 or later installed, you can install directly from source:
@@ -71,6 +79,26 @@ Expected output (the version number will match whatever release you installed):
 
 ```
 skillsctl version 0.1.7
+```
+
+## Verify a release
+
+Releases after 0.2.4 carry build provenance attestations, which show that this repository's release workflow built an artifact, and from which tag. With the [GitHub CLI](https://cli.github.com/) installed and logged in, download an archive from the [releases page](https://github.com/nebari-dev/skillsctl/releases) and run:
+
+```bash
+gh attestation verify skillsctl_<version>_linux_amd64.tar.gz \
+  --repo nebari-dev/skillsctl \
+  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
+```
+
+The server image can be checked the same way:
+
+```bash
+gh attestation verify oci://ghcr.io/nebari-dev/skillsctl-backend:<version> \
+  --repo nebari-dev/skillsctl \
+  --signer-workflow nebari-dev/skillsctl/.github/workflows/release.yml \
+  --source-ref refs/tags/v<version>
 ```
 
 ## Shell completion

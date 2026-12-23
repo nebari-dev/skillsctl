@@ -25,7 +25,7 @@ brew install skillsctl
 
 **Shell script (macOS/Linux):**
 ```bash
-curl -sSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/nebari-dev/skillsctl/main/install.sh | bash
 ```
 
 **Go:**
