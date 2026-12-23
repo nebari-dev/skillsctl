@@ -122,6 +122,12 @@ If you are running on a Nebari cluster, use the [NebariApp integration](/server/
 
 Helm merges your values into these defaults, so setting `podSecurityContext: {}` changes nothing. To remove a key, set it to `null`. See [OpenShift](#openshift) for an example.
 
+### Service account
+
+| Value | Default | Description |
+|-------|---------|-------------|
+| `serviceAccount.automount` | `false` | Mount a Kubernetes API token in the pod. The server does not need one, but some injected sidecars do. |
+
 ### Resources
 
 | Value | Default | Description |
