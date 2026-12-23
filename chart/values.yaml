@@ -1,5 +1,10 @@
 # skillsctl Helm chart values
 
+# Do not set this. It lets the chart notice that values are missing because
+# "helm upgrade --reuse-values" left out the ones added since the installed
+# version. Increase it here and in deployment.yaml when adding values.
+valuesRevision: 1
+
 image:
   repository: ghcr.io/nebari-dev/skillsctl-backend
   tag: ""  # defaults to .Chart.AppVersion
@@ -47,6 +52,30 @@ server:
   port: 8080
   dbPath: /data/skillsctl.db  # must be under persistence.mountPath
   devMode: false  # set to true to run without OIDC (disables authentication)
+
+# Extra CA certificates to trust, for an OIDC provider whose certificate is
+# signed by a private CA. Name an existing ConfigMap or Secret, not both. The
+# public CAs in the image stay trusted.
+caBundle:
+  configMapName: ""
+  secretName: ""
+  key: ca.crt  # the key holding the PEM certificates
+
+# Helm merges these with your values, so an empty map keeps the defaults. Set a
+# key to null to remove it, as OpenShift needs for runAsUser and fsGroup.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  fsGroup: 65534
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+  seccompProfile:
+    type: RuntimeDefault
 
 resources: {}
   # requests:

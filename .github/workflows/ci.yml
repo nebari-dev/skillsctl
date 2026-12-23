@@ -33,6 +33,23 @@ jobs:
         with:
           version: v2.11.3
 
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: helm lint chart
+      - name: Render each CI values file
+        run: |
+          for f in chart/ci/*-values.yaml; do
+            echo "$f"
+            helm template test chart -f "$f" > /dev/null
+          done
+      - name: OpenShift values must not request fixed IDs
+        run: |
+          helm template test chart -f chart/ci/openshift-values.yaml > rendered.yaml
+          grep -q 'runAsNonRoot: true' rendered.yaml
+          if grep -nE 'runAsUser|fsGroup' rendered.yaml; then exit 1; fi
+
   build:
     runs-on: ubuntu-latest
     steps:
