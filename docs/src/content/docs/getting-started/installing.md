@@ -11,7 +11,7 @@ skillsctl install git-commit
 ```
 
 ```
-Installed git-commit@2.0.1 to /home/you/.claude/skills/git-commit/SKILL.md
+Installed git-commit@2.0.1 to /home/you/.claude/skills/git-commit
 ```
 
 ## Install a pinned version
@@ -23,7 +23,7 @@ skillsctl install git-commit@1.1.0
 ```
 
 ```
-Installed git-commit@1.1.0 to /home/you/.claude/skills/git-commit/SKILL.md
+Installed git-commit@1.1.0 to /home/you/.claude/skills/git-commit
 ```
 
 Pinning a version is useful in team environments where you want everyone using the same skill revision, or when a newer version changed behavior you rely on.

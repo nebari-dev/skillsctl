@@ -38,7 +38,7 @@ skillsctl publish --dir ./git-conventional --version 1.0.0
 ```
 
 ```
-Published git-conventional@1.0.0
+Published git-conventional@1.0.0 (sha256:...)
 ```
 
 Publish with tags and a changelog:
@@ -53,7 +53,7 @@ skillsctl publish \
 ```
 
 ```
-Published git-conventional@1.1.0
+Published git-conventional@1.1.0 (sha256:...)
 ```
 
 ## Version immutability

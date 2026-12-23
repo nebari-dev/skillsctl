@@ -46,13 +46,13 @@ Changelogs are stored with each version and help users decide whether to update.
 Every version has a SHA-256 digest computed from its content. The digest is displayed when you publish:
 
 ```
-Published my-skill@1.0.0 (sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855)
+Published my-skill@1.0.0 (sha256:038468518ad8122e13112743f890c7ba96ac5665b71de548eceb23e9ef237805)
 ```
 
 Pin a version with its digest to detect if the content has been tampered with:
 
 ```bash
-skillsctl install my-skill@1.0.0 --digest sha256:e3b0c44...
+skillsctl install my-skill@1.0.0 --digest sha256:0384685...
 ```
 
 If the digest does not match, installation fails.

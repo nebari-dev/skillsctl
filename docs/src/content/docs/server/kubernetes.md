@@ -43,7 +43,8 @@ The default install creates:
 ```bash
 kubectl get pods -l app.kubernetes.io/name=skillsctl
 kubectl port-forward svc/skillsctl 8080:80 &
-curl localhost:8080/healthz
+curl --retry 5 --retry-connrefused localhost:8080/healthz
+kill %1
 ```
 
 ## Configuration values
