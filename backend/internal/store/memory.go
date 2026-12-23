@@ -204,6 +204,7 @@ func (m *Memory) Unpublish(_ context.Context, u Unpublish) ([]*skillsctlv1.Skill
 		record := proto.CloneOf(v.meta)
 		record.UnpublishedAt = timestamppb.Now()
 		record.UnpublishedBy = u.By
+		record.UnpublishedBySubject = u.Actor
 		record.UnpublishReason = u.Reason
 		versions[i] = memoryVersion{meta: record}
 		all[i] = record

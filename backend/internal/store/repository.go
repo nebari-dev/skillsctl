@@ -43,7 +43,7 @@ func (e *UnpublishedError) Is(target error) bool { return target == ErrUnpublish
 type Unpublish struct {
 	Name       string
 	Version    string // empty: every version that is left
-	Actor      string // must be the owner of the skill, unless Admin is set
+	Actor      string // OIDC subject, kept in the record. Must be the owner of the skill, unless Admin is set
 	Admin      bool
 	By, Reason string // kept in the record
 }

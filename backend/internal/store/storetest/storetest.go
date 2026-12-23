@@ -30,7 +30,7 @@ func (p publish) to(repo store.Repository) error {
 		&skillsctlv1.Skill{Name: p.name, Owner: p.owner, Description: p.description, Tags: p.tags},
 		&skillsctlv1.SkillVersion{
 			Version: p.version, PublishedBy: p.owner + "@example.com", Changelog: "changes in " + p.version,
-			Digest: "sha256:" + p.name + p.version, SizeBytes: int64(len(content)),
+			Digest: "sha256:" + p.name + p.version, SizeBytes: int64(len(content)), PublishedBySubject: p.owner,
 		}, content)
 }
 
@@ -323,7 +323,7 @@ func testMetadata(t *testing.T, seeded seedFunc) {
 		t.Fatalf("got %d versions, want 1", len(versions))
 	}
 	v := versions[0]
-	if v.PublishedBy != "ann@example.com" || v.Changelog != "changes in 1.0.0" || v.Digest != "sha256:demo1.0.0" || v.SizeBytes != 10 || v.Draft {
+	if v.PublishedBy != "ann@example.com" || v.PublishedBySubject != "ann" || v.Changelog != "changes in 1.0.0" || v.Digest != "sha256:demo1.0.0" || v.SizeBytes != 10 || v.Draft {
 		t.Errorf("unexpected version metadata: %v", v)
 	}
 	for name, ts := range map[string]interface{ AsTime() time.Time }{

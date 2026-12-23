@@ -143,6 +143,8 @@ func TestValidator_Validate(t *testing.T) {
 				Email:    "user@example.com",
 				Groups:   []string{"devs"},
 				Expiry:   time.Now().Add(1 * time.Hour),
+
+				ExtraClaims: map[string]any{"email_verified": true},
 			},
 			wantSub:    "user-123",
 			wantEmail:  "user@example.com",
@@ -236,6 +238,44 @@ func TestValidator_Validate_CustomGroupsClaim(t *testing.T) {
 	wantGroups := []string{"admin", "editor"}
 	if !slices.Equal(claims.Groups, wantGroups) {
 		t.Errorf("groups: got %v, want %v", claims.Groups, wantGroups)
+	}
+}
+
+// An email that is not verified can be someone else's.
+func TestValidator_Validate_EmailVerified(t *testing.T) {
+	fake := newFakeOIDC(t)
+	v, err := auth.NewValidator(context.Background(), auth.Config{IssuerURL: fake.server.URL, ClientID: "cli"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const email = "ann@example.com"
+	tests := []struct {
+		name   string
+		claims map[string]any
+		want   string
+	}{
+		{name: "verified", claims: map[string]any{"email": email, "email_verified": true}, want: email},
+		{name: "verified as a string", claims: map[string]any{"email": email, "email_verified": "true"}, want: email},
+		{name: "not verified", claims: map[string]any{"email": email, "email_verified": false}},
+		{name: "not verified as a string", claims: map[string]any{"email": email, "email_verified": "false"}},
+		{name: "no claim", claims: map[string]any{"email": email}},
+		{name: "null", claims: map[string]any{"email": email, "email_verified": nil}},
+		{name: "number", claims: map[string]any{"email": email, "email_verified": 1}},
+		{name: "verified without an email", claims: map[string]any{"email_verified": true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			claims, err := v.Validate(context.Background(), fake.mintToken(t, tokenClaims{
+				Issuer: fake.server.URL, Audience: []string{"cli"}, Subject: "ann-id",
+				Expiry: time.Now().Add(time.Hour), ExtraClaims: tt.claims,
+			}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if claims.Email != tt.want || claims.Subject != "ann-id" {
+				t.Errorf("claims = %+v, want email %q", claims, tt.want)
+			}
+		})
 	}
 }
 
