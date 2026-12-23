@@ -86,8 +86,8 @@ skillsctl explore
 ```
 
 ```
-SOURCE    NAME             OWNER        TAGS                 INSTALLS  VERSION
-internal  skillsctl-usage  system:seed  cli,getting-started  0         0.0.0
+SOURCE    NAME             OWNER        TAGS                 VERSION
+internal  skillsctl-usage  system:seed  cli,getting-started  0.0.0
 ```
 
 The server seeds the `skillsctl-usage` skill on startup. You're connected and ready to publish your first skill.

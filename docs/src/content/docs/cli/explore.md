@@ -21,7 +21,7 @@ skillsctl explore show NAME [--verbose]
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--tag TAG` | | Filter by tag. Can be specified multiple times. |
+| `--tag TAG` | | Filter by tag. Repeat it to list skills that have any of the tags. |
 | `--source VALUE` | `all` | Filter by source: `all`, `internal`, or `external`. |
 | `--verbose` | `false` | (show only) Print the full skill content. |
 
@@ -34,10 +34,10 @@ skillsctl explore
 ```
 
 ```
-NAME                    VERSION   SOURCE     DESCRIPTION
-git-conventional        1.2.0     internal   Enforce conventional commit messages
-python-docstrings       0.4.1     internal   Generate Google-style Python docstrings
-k8s-yaml-lint           0.1.0     external   Lint Kubernetes YAML manifests
+SOURCE    NAME               OWNER              TAGS         VERSION
+internal  git-conventional   alice@example.com  git,commits  1.2.0
+internal  python-docstrings  bob@example.com    python,docs  0.4.1
+external  k8s-yaml-lint      carol@example.com  kubernetes   0.1.0
 ```
 
 Filter by tag:
@@ -47,8 +47,8 @@ skillsctl explore --tag git
 ```
 
 ```
-NAME                    VERSION   SOURCE     DESCRIPTION
-git-conventional        1.2.0     internal   Enforce conventional commit messages
+SOURCE    NAME              OWNER              TAGS         VERSION
+internal  git-conventional  alice@example.com  git,commits  1.2.0
 ```
 
 Filter by source:
@@ -58,8 +58,8 @@ skillsctl explore --source external
 ```
 
 ```
-NAME                    VERSION   SOURCE     DESCRIPTION
-k8s-yaml-lint           0.1.0     external   Lint Kubernetes YAML manifests
+SOURCE    NAME           OWNER              TAGS        VERSION
+external  k8s-yaml-lint  carol@example.com  kubernetes  0.1.0
 ```
 
 Show details for a skill:
@@ -71,16 +71,15 @@ skillsctl explore show git-conventional
 ```
 Name:        git-conventional
 Description: Enforce conventional commit messages
-Owner:       alice
+Owner:       alice@example.com
 Tags:        git, commits
 Version:     1.2.0
-Installs:    85
 Source:      internal
 
 Versions:
-  1.2.0
-  1.1.0
-  1.0.0
+  1.2.0  sha256:f05765711ce05e1f8d1cc8e94b8e09d97a7e35a09c69dc2375dd0b11618d156d
+  1.1.0  sha256:ea5e4da3312179cf8d09c230c786864f062e0c5c2a9ae4ede4c4abd1faaf3883
+  1.0.0  sha256:b36bef8e7c70b802f86e40b0909b703c64d44368d1c3cd7579fce75e894a559b
 ```
 
 Show details including the full skill content:

@@ -27,6 +27,8 @@ type StubRegistryService struct {
 	// NoDigest omits the digest from version metadata, like versions seeded by
 	// servers that did not record one.
 	NoDigest bool
+	// Versions is the history GetSkill returns for every skill.
+	Versions []*skillsctlv1.SkillVersion
 	// Published is the last publish request received.
 	Published *skillsctlv1.PublishSkillRequest
 }
@@ -38,7 +40,7 @@ func (s *StubRegistryService) ListSkills(_ context.Context, _ *connect.Request[s
 func (s *StubRegistryService) GetSkill(_ context.Context, req *connect.Request[skillsctlv1.GetSkillRequest]) (*connect.Response[skillsctlv1.GetSkillResponse], error) {
 	for _, sk := range s.Skills {
 		if sk.Name == req.Msg.Name {
-			return connect.NewResponse(&skillsctlv1.GetSkillResponse{Skill: sk}), nil
+			return connect.NewResponse(&skillsctlv1.GetSkillResponse{Skill: sk, Versions: s.Versions}), nil
 		}
 	}
 	return nil, connect.NewError(connect.CodeNotFound, nil)

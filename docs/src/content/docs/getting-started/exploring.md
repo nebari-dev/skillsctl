@@ -13,14 +13,14 @@ skillsctl explore
 Output is a table showing key metadata for each skill:
 
 ```
-SOURCE    NAME              OWNER           TAGS                        INSTALLS  VERSION
-internal  code-review       alice@corp.dev  review,quality              142       1.3.0
-internal  git-commit        bob@corp.dev    git,workflow                98        2.0.1
-internal  sql-optimizer     alice@corp.dev  sql,database,performance    67        1.0.2
-internal  openapi-writer    carol@corp.dev  api,docs,openapi            55        1.1.0
-internal  test-generator    bob@corp.dev    testing,tdd                 41        0.9.0
-internal  pr-description    carol@corp.dev  git,github,workflow         38        1.2.0
-internal  dockerfile-linter dave@corp.dev   docker,devops               22        1.0.0
+SOURCE    NAME               OWNER           TAGS                      VERSION
+internal  code-review        alice@corp.dev  review,quality            1.3.0
+internal  git-commit         bob@corp.dev    git,workflow              2.0.1
+internal  sql-optimizer      alice@corp.dev  sql,database,performance  1.0.2
+internal  openapi-writer     carol@corp.dev  api,docs,openapi          1.1.0
+internal  test-generator     bob@corp.dev    testing,tdd               0.9.0
+internal  pr-description     carol@corp.dev  git,github,workflow       1.2.0
+internal  dockerfile-linter  dave@corp.dev   docker,devops             1.0.0
 ```
 
 Columns:
@@ -29,21 +29,20 @@ Columns:
 - **NAME** - skill identifier used with `install` and `explore show`
 - **OWNER** - publisher's identity (OIDC subject or email)
 - **TAGS** - comma-separated labels for filtering
-- **INSTALLS** - total install count across all versions
 - **VERSION** - latest published version
 
 ## Filter by tag
 
-Use `--tag` to narrow results to skills with a specific tag. You can repeat the flag to require multiple tags:
+Use `--tag` to narrow results to skills with a specific tag. Repeat the flag to list skills that have any of the tags:
 
 ```bash
 skillsctl explore --tag git
 ```
 
 ```
-SOURCE    NAME            OWNER           TAGS              INSTALLS  VERSION
-internal  git-commit      bob@corp.dev    git,workflow      98        2.0.1
-internal  pr-description  carol@corp.dev  git,github,workflow  38     1.2.0
+SOURCE    NAME            OWNER           TAGS                 VERSION
+internal  git-commit      bob@corp.dev    git,workflow         2.0.1
+internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0
 ```
 
 ```bash
@@ -51,9 +50,9 @@ skillsctl explore --tag git --tag workflow
 ```
 
 ```
-SOURCE    NAME            OWNER           TAGS                 INSTALLS  VERSION
-internal  git-commit      bob@corp.dev    git,workflow         98        2.0.1
-internal  pr-description  carol@corp.dev  git,github,workflow  38        1.2.0
+SOURCE    NAME            OWNER           TAGS                 VERSION
+internal  git-commit      bob@corp.dev    git,workflow         2.0.1
+internal  pr-description  carol@corp.dev  git,github,workflow  1.2.0
 ```
 
 ## View skill details
@@ -70,15 +69,16 @@ Description: Helps write clear, conventional commit messages following team stan
 Owner:       bob@corp.dev
 Tags:        git, workflow
 Version:     2.0.1
-Installs:    98
 Source:      internal
 
 Versions:
-  2.0.1
-  2.0.0
-  1.1.0
-  1.0.0
+  2.0.1  sha256:15b049b0b40831980cb05f8fe95cd4618f985c876410515e2cbd7af3f0bec0cb
+  2.0.0  sha256:25512b35cbc10dfd29347bc64a18653e14ae80ad8fb46cb969662148a25431d2
+  1.1.0  sha256:ea5e4da3312179cf8d09c230c786864f062e0c5c2a9ae4ede4c4abd1faaf3883
+  1.0.0  sha256:b36bef8e7c70b802f86e40b0909b703c64d44368d1c3cd7579fce75e894a559b
 ```
+
+The digest identifies the exact content of a version. Pass it to [`skillsctl install --digest`](/cli/install/) to refuse anything else.
 
 ## View skill content
 
@@ -94,14 +94,13 @@ Description: Helps write clear, conventional commit messages following team stan
 Owner:       bob@corp.dev
 Tags:        git, workflow
 Version:     2.0.1
-Installs:    98
 Source:      internal
 
 Versions:
-  2.0.1
-  2.0.0
-  1.1.0
-  1.0.0
+  2.0.1  sha256:15b049b0b40831980cb05f8fe95cd4618f985c876410515e2cbd7af3f0bec0cb
+  2.0.0  sha256:25512b35cbc10dfd29347bc64a18653e14ae80ad8fb46cb969662148a25431d2
+  1.1.0  sha256:ea5e4da3312179cf8d09c230c786864f062e0c5c2a9ae4ede4c4abd1faaf3883
+  1.0.0  sha256:b36bef8e7c70b802f86e40b0909b703c64d44368d1c3cd7579fce75e894a559b
 
 --- Content ---
 You are helping write a git commit message. Follow conventional commits format:
