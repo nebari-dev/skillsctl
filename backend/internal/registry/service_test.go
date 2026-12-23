@@ -215,6 +215,30 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 			wantMsg:  "NUL",
 		},
 		{
+			name: "escape sequence in description",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "escape-skill",
+				Version:     "1.0.0",
+				Description: "a\x1b[2K",
+				Changelog:   "",
+				Content:     skillMd("escape-skill", "x"),
+			},
+			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "description contains the control character U+001B",
+		},
+		{
+			name: "C1 control in changelog",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "escape-skill",
+				Version:     "1.0.0",
+				Description: "d\n\tmore",
+				Changelog:   "a\u009b2K",
+				Content:     skillMd("escape-skill", "x"),
+			},
+			wantCode: connect.CodeInvalidArgument,
+			wantMsg:  "changelog contains the control character U+009B",
+		},
+		{
 			name: "empty description",
 			req: &skillsctlv1.PublishSkillRequest{
 				Name:        "my-skill",

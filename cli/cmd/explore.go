@@ -58,7 +58,7 @@ func addExploreCmd(root *cobra.Command) {
 		Example: `  # Metadata and version history
   skillsctl explore show git-commit
 
-  # Include the rendered SKILL.md content
+  # List the files and print the content of SKILL.md
   skillsctl explore show git-commit --verbose`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -71,10 +71,11 @@ func addExploreCmd(root *cobra.Command) {
 
 			verbose, _ := cmd.Flags().GetBool("verbose")
 			if verbose {
-				content, _, err := client.GetSkillContent(cmd.Context(), args[0], "", "")
+				content, ver, err := client.GetSkillContent(cmd.Context(), args[0], "", "")
 				if err != nil {
 					fmt.Fprintf(cmd.ErrOrStderr(), "Warning: could not fetch content: %v\n", err)
 				} else {
+					fmt.Fprintf(cmd.OutOrStdout(), "\nShowing %s@%s (%s)\n", args[0], oneLine(ver.GetVersion()), skillpkg.Digest(content))
 					display := content
 					if skillpkg.IsTarball(content) {
 						if err := skillpkg.Validate(content, skillpkg.DefaultLimits()); err != nil {
@@ -82,19 +83,39 @@ func addExploreCmd(root *cobra.Command) {
 							display = nil
 						} else if md, err := skillpkg.ReadSkillMd(content); err == nil {
 							display = md
+							printFiles(cmd.OutOrStdout(), content)
 						}
 					}
 					fmt.Fprintln(cmd.OutOrStdout(), "\n--- Content ---")
-					fmt.Fprintln(cmd.OutOrStdout(), string(display))
+					fmt.Fprintln(cmd.OutOrStdout(), strings.TrimPrefix(string(display), "\ufeff"))
 				}
 			}
 			return nil
 		},
 	}
-	showCmd.Flags().BoolP("verbose", "v", false, "Include the SKILL.md content (multi-file skills are extracted first)")
+	showCmd.Flags().BoolP("verbose", "v", false, "List the files and print the content of SKILL.md")
 
 	exploreCmd.AddCommand(showCmd)
 	root.AddCommand(exploreCmd)
+}
+
+// printFiles lists what else a skill installs. It runs before the content is
+// printed, so that the content cannot pass for the list.
+func printFiles(w io.Writer, tarball []byte) {
+	files, err := skillpkg.ListFiles(tarball)
+	if err != nil {
+		return // the caller has validated the tarball
+	}
+	fmt.Fprintf(w, "\nFiles (%d):\n", len(files))
+	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	for _, f := range files {
+		note := ""
+		if f.Executable {
+			note = "\texecutable"
+		}
+		fmt.Fprintf(tw, "  %s\t%d bytes%s\n", fileName(f.Name), f.Size, note)
+	}
+	_ = tw.Flush()
 }
 
 func printSkillTable(w io.Writer, skills []*skillsctlv1.Skill) {
@@ -106,21 +127,21 @@ func printSkillTable(w io.Writer, skills []*skillsctlv1.Skill) {
 			src = "external"
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-			src, s.Name, s.Owner, strings.Join(s.Tags, ","), s.LatestVersion)
+			src, oneLine(s.Name), oneLine(s.Owner), oneLine(strings.Join(s.Tags, ",")), oneLine(s.LatestVersion))
 	}
 	_ = tw.Flush()
 }
 
 func printSkillDetail(w io.Writer, skill *skillsctlv1.Skill, versions []*skillsctlv1.SkillVersion) {
-	fmt.Fprintf(w, "Name:        %s\n", skill.Name)
-	fmt.Fprintf(w, "Description: %s\n", skill.Description)
-	fmt.Fprintf(w, "Owner:       %s\n", skill.Owner)
-	fmt.Fprintf(w, "Tags:        %s\n", strings.Join(skill.Tags, ", "))
-	fmt.Fprintf(w, "Version:     %s\n", skill.LatestVersion)
+	fmt.Fprintf(w, "Name:        %s\n", oneLine(skill.Name))
+	fmt.Fprintf(w, "Description: %s\n", oneLine(skill.Description))
+	fmt.Fprintf(w, "Owner:       %s\n", oneLine(skill.Owner))
+	fmt.Fprintf(w, "Tags:        %s\n", oneLine(strings.Join(skill.Tags, ", ")))
+	fmt.Fprintf(w, "Version:     %s\n", oneLine(skill.LatestVersion))
 
 	src := "internal"
 	if skill.Source == skillsctlv1.SkillSource_SKILL_SOURCE_FEDERATED {
-		src = fmt.Sprintf("external (%s)", skill.MarketplaceId)
+		src = fmt.Sprintf("external (%s)", oneLine(skill.MarketplaceId))
 	}
 	fmt.Fprintf(w, "Source:      %s\n", src)
 
@@ -129,10 +150,10 @@ func printSkillDetail(w io.Writer, skill *skillsctlv1.Skill, versions []*skillsc
 		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 		for _, v := range versions {
 			if v.Digest == "" {
-				fmt.Fprintf(tw, "  %s\n", v.Version)
+				fmt.Fprintf(tw, "  %s\n", oneLine(v.Version))
 				continue
 			}
-			fmt.Fprintf(tw, "  %s\t%s\n", v.Version, v.Digest)
+			fmt.Fprintf(tw, "  %s\t%s\n", oneLine(v.Version), oneLine(v.Digest))
 		}
 		_ = tw.Flush()
 	}

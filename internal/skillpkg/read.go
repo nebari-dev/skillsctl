@@ -37,3 +37,34 @@ func ReadSkillMd(tarball []byte) ([]byte, error) {
 		return buf.Bytes(), nil
 	}
 }
+
+// File describes a file in a skill archive.
+type File struct {
+	Name       string
+	Size       int64
+	Executable bool
+}
+
+// ListFiles returns the files in a gzip-compressed tar archive, in archive
+// order. Call Validate first: it limits how much ListFiles reads.
+func ListFiles(tarball []byte) ([]File, error) {
+	gr, err := gzip.NewReader(bytes.NewReader(tarball))
+	if err != nil {
+		return nil, fmt.Errorf("gzip: %w", err)
+	}
+	defer func() { _ = gr.Close() }()
+	tr := tar.NewReader(gr)
+	var files []File
+	for {
+		hdr, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return files, nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("tar: %w", err)
+		}
+		if hdr.Typeflag == tar.TypeReg {
+			files = append(files, File{Name: hdr.Name, Size: hdr.Size, Executable: hdr.Mode&ownerExec != 0})
+		}
+	}
+}

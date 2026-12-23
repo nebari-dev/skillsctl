@@ -105,7 +105,7 @@ Show details for a specific skill:
 ```bash
 skillsctl explore show <name>
 
-# Include the full skill content
+# List every file and print the content of SKILL.md
 skillsctl explore show <name> --verbose
 ```
 

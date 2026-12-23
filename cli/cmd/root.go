@@ -90,7 +90,15 @@ func describeSavedLogin(tok *auth.CachedToken) string {
 }
 
 func Execute() {
-	if err := NewRootCmd().Execute(); err != nil {
+	if err := execute(os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		os.Exit(1)
 	}
+}
+
+func execute(args []string, stdout, stderr io.Writer) error {
+	root := NewRootCmd()
+	root.SetArgs(args)
+	root.SetOut(safeWriter{stdout})
+	root.SetErr(safeWriter{stderr})
+	return root.Execute()
 }

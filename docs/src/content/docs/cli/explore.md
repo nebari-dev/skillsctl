@@ -23,7 +23,7 @@ skillsctl explore show NAME [--verbose]
 |------|---------|-------------|
 | `--tag TAG` | | Filter by tag. Repeat it to list skills that have any of the tags. |
 | `--source VALUE` | `all` | Filter by source: `all`, `internal`, or `external`. |
-| `--verbose` | `false` | (show only) Print the full skill content. |
+| `--verbose` | `false` | (show only) List the files in the skill and print the content of `SKILL.md`. |
 
 ## Examples
 
@@ -88,7 +88,9 @@ Show details including the full skill content:
 skillsctl explore show git-conventional --verbose
 ```
 
-The output adds a `--- Content ---` section after the version list with the raw skill markdown.
+The output adds the version and digest it shows, the files in the skill, and a `--- Content ---` section with the content of `SKILL.md`. Other files are only listed. To read them, install the skill into an empty directory with `--skills-dir`.
+
+The CLI prints control characters, and characters that hide or reorder text, as escapes such as `\x1b` and `\u202e`. Some scripts and emoji use such characters too. If you see escapes you do not expect in a skill, find out why they are there before you install it.
 
 ## Common errors
 
