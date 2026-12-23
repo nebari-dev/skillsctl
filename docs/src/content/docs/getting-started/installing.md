@@ -33,7 +33,7 @@ Pinning a version is useful in team environments where you want everyone using t
 Use `--digest` to verify the content hash before saving:
 
 ```bash
-skillsctl install git-commit@2.0.1 --digest sha256:a3f8c1d2e4b567890abcdef1234567890abcdef1234567890abcdef1234567890
+skillsctl install git-commit@2.0.1 --digest sha256:15b049b0b40831980cb05f8fe95cd4618f985c876410515e2cbd7af3f0bec0cb
 ```
 
 If the downloaded content does not match the digest, the install is aborted and nothing is written to disk:
