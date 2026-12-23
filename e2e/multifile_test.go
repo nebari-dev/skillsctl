@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/nebari-dev/skillsctl/e2e/testutil"
 )
 
 // TestPublishInstallMultiFile covers the new skill-resources flow:
@@ -18,7 +20,7 @@ func TestPublishInstallMultiFile(t *testing.T) {
 
 	src := t.TempDir()
 	files := map[string]string{
-		"SKILL.md":            "# multi-file skill\n\nContent.\n",
+		"SKILL.md":            testutil.SkillMd(name, "# multi-file skill\n\nContent.\n"),
 		"scripts/run.sh":      "#!/bin/sh\necho hi\n",
 		"references/notes.md": "some notes\n",
 	}
@@ -68,7 +70,7 @@ func TestInstallForceOverwrites(t *testing.T) {
 	name := skillName(t, "force")
 
 	src := t.TempDir()
-	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("v1\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(testutil.SkillMd(name, "v1\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pub1 := r.Run("publish",
@@ -81,7 +83,7 @@ func TestInstallForceOverwrites(t *testing.T) {
 		t.Fatalf("publish v1 failed: %s", pub1.Stderr)
 	}
 
-	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte("v2\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(src, "SKILL.md"), []byte(testutil.SkillMd(name, "v2\n")), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	pub2 := r.Run("publish",
@@ -116,7 +118,7 @@ func TestInstallForceOverwrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != "v2\n" {
+	if string(got) != testutil.SkillMd(name, "v2\n") {
 		t.Errorf("expected v2 after --force, got %q", got)
 	}
 }

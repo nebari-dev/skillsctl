@@ -84,10 +84,8 @@ Claude: Let's write a Terraform skill. I'll start with a template and we can ref
 You: Name it "terraform-modules", version 1.0.0.
 
 Claude: $ skillsctl publish \
-    --name terraform-modules \
+    --dir ./terraform-modules \
     --version 1.0.0 \
-    --description "Helps write well-structured Terraform modules" \
-    --file terraform-modules.md \
     --tag terraform \
     --tag infra \
     --changelog "initial release"

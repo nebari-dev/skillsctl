@@ -27,6 +27,8 @@ type StubRegistryService struct {
 	// NoDigest omits the digest from version metadata, like versions seeded by
 	// servers that did not record one.
 	NoDigest bool
+	// Published is the last publish request received.
+	Published *skillsctlv1.PublishSkillRequest
 }
 
 func (s *StubRegistryService) ListSkills(_ context.Context, _ *connect.Request[skillsctlv1.ListSkillsRequest]) (*connect.Response[skillsctlv1.ListSkillsResponse], error) {
@@ -43,6 +45,7 @@ func (s *StubRegistryService) GetSkill(_ context.Context, req *connect.Request[s
 }
 
 func (s *StubRegistryService) PublishSkill(_ context.Context, req *connect.Request[skillsctlv1.PublishSkillRequest]) (*connect.Response[skillsctlv1.PublishSkillResponse], error) {
+	s.Published = req.Msg
 	if s.PublishErr != nil {
 		return nil, s.PublishErr
 	}

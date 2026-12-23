@@ -7,8 +7,8 @@ Upload a skill directory to the registry. Requires authentication unless the ser
 ## Synopsis
 
 ```
-skillsctl publish --name NAME --version VERSION --description DESC --dir PATH \
-  [--tag TAG ...] [--changelog TEXT]
+skillsctl publish --dir PATH --version VERSION \
+  [--name NAME] [--description DESC] [--tag TAG ...] [--changelog TEXT]
 ```
 
 ## Flags
@@ -17,15 +17,15 @@ skillsctl publish --name NAME --version VERSION --description DESC --dir PATH \
 
 | Flag | Description |
 |------|-------------|
-| `--name NAME` | Skill name. Must be unique in the registry. Use lowercase letters, numbers, and hyphens. |
 | `--version VERSION` | Semantic version string, e.g. `1.0.0`. |
-| `--description DESC` | Short description of what the skill does. |
-| `--dir PATH` | Path to the skill directory to upload. Must contain `SKILL.md` at its root. The directory is packaged into a deterministic tar.gz before upload. |
+| `--dir PATH` | Path to the skill directory to upload. Must contain `SKILL.md` at its root, with [frontmatter](/concepts/writing-skills/#basic-structure). The directory is packaged into a deterministic tar.gz before upload. |
 
 ### Optional
 
 | Flag | Description |
 |------|-------------|
+| `--name NAME` | Skill name. Defaults to the `name` in the SKILL.md frontmatter, which it must match. Use lowercase letters, numbers, and hyphens. |
+| `--description DESC` | Description shown in `explore`. Defaults to the `description` in the SKILL.md frontmatter. A different value prints a warning, because agents read the frontmatter. |
 | `--tag TAG` | Tag to apply to the skill. Can be repeated to add multiple tags. |
 | `--changelog TEXT` | Release notes for this version. |
 
@@ -34,11 +34,7 @@ skillsctl publish --name NAME --version VERSION --description DESC --dir PATH \
 Publish a new skill:
 
 ```bash
-skillsctl publish \
-  --name git-conventional \
-  --version 1.0.0 \
-  --description "Enforce conventional commit messages" \
-  --dir ./git-conventional
+skillsctl publish --dir ./git-conventional --version 1.0.0
 ```
 
 ```
@@ -49,10 +45,8 @@ Publish with tags and a changelog:
 
 ```bash
 skillsctl publish \
-  --name git-conventional \
-  --version 1.1.0 \
-  --description "Enforce conventional commit messages" \
   --dir ./git-conventional \
+  --version 1.1.0 \
   --tag git \
   --tag commits \
   --changelog "Add breaking change detection"
@@ -77,6 +71,12 @@ That version has already been published. Choose a new version number.
 
 **Error: missing SKILL.md at root of directory**
 The directory passed to `--dir` must contain a `SKILL.md` file at its top level.
+
+**Error: SKILL.md must start with YAML frontmatter between '---' lines**
+The skill has no frontmatter. Add a block with `name` and `description` at the top of `SKILL.md`.
+
+**Error: SKILL.md frontmatter name "X" must match the published name "Y"**
+Drop `--name`, or change the frontmatter `name`.
 
 **Error: packed size exceeds limit**
 The tar.gz exceeds the server's `MaxPackedBytes` limit (default 5 MB). Remove large files or split the skill into multiple skills.

@@ -14,7 +14,7 @@ import (
 func TestPublishThenInstall(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "pub-install")
-	content := "---\nname: install-test\n---\nInstall e2e content."
+	content := testutil.SkillMd(name, "Install e2e content.")
 
 	testutil.PublishSkill(t, r, name, "1.0.0", content)
 
@@ -40,7 +40,7 @@ func TestPublishThenInstall(t *testing.T) {
 func TestInstallWithCorrectDigest(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "digest-ok")
-	content := "---\nname: digest-test\n---\nDigest e2e content."
+	content := testutil.SkillMd(name, "Digest e2e content.")
 
 	// Capture publish output to extract digest.
 	// Output format: "Published <name>@<version> (<digest>)\n"
@@ -67,7 +67,7 @@ func TestInstallWithCorrectDigest(t *testing.T) {
 func TestInstallWithWrongDigest(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "digest-bad")
-	content := "---\nname: bad-digest\n---\nBad digest content."
+	content := testutil.SkillMd(name, "Bad digest content.")
 
 	testutil.PublishSkill(t, r, name, "1.0.0", content)
 

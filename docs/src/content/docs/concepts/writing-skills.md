@@ -6,10 +6,22 @@ A skill is a directory containing a `SKILL.md` file and any supporting resources
 
 ## Basic structure
 
-Skills don't require a fixed structure. A short, direct file often works better than a long one with elaborate sections. A minimal skill:
+`SKILL.md` opens with YAML frontmatter, as defined by the open [Agent Skills specification](https://agentskills.io/specification). Two fields are required:
+
+- `name` - must match the name the skill is published under, because that is the directory it installs into
+- `description` - what the skill does and when to use it. Agents read this to decide whether to load the skill, so include the words a user would say
+
+The registry rejects a publish that is missing either one. Other specification fields, such as `license` and `metadata`, are kept but not checked.
+
+After the frontmatter there is no fixed structure. A short, direct file often works better than a long one with elaborate sections. A minimal skill:
 
 ```markdown
-# code-review
+---
+name: code-review
+description: Reviews code for correctness, error handling, and readability. Use when asked to review a diff, a file, or a pull request.
+---
+
+# Code review
 
 When reviewing code, focus on:
 
@@ -51,7 +63,7 @@ my-skill/
 - `references/` - supporting documents, examples, or supplementary notes
 - `assets/` - static files (images, data files, etc.)
 
-No specific layout beyond the root `SKILL.md` is enforced. Use whatever structure makes sense for your skill.
+No specific layout beyond the root `SKILL.md` and its frontmatter is enforced. Use whatever structure makes sense for your skill.
 
 ### Bundled scripts are not executable
 
@@ -95,15 +107,13 @@ Once your skill directory is ready, publish it to the registry:
 
 ```bash
 skillsctl publish \
-  --name my-skill \
-  --version 1.0.0 \
-  --description "Short description of what this skill does" \
   --dir ./my-skill \
+  --version 1.0.0 \
   --tag review \
   --changelog "initial release"
 ```
 
-Tags help others discover the skill with `skillsctl explore --tag review`. Choose tags that describe the domain or task rather than the tool.
+The name and description come from the frontmatter. Tags help others discover the skill with `skillsctl explore --tag review`. Choose tags that describe the domain or task rather than the tool.
 
 ## Versioning your skill
 

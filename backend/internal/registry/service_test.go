@@ -141,8 +141,18 @@ func TestRegistryService_PublishSkill(t *testing.T) {
 				Version:     "1.0.0",
 				Description: "A useful skill",
 				Tags:        []string{"go", "testing"},
+				Content:     skillMd("my-skill", "# My Skill"),
+			},
+		},
+		{
+			name: "content without frontmatter",
+			req: &skillsctlv1.PublishSkillRequest{
+				Name:        "my-skill",
+				Version:     "1.0.0",
+				Description: "A useful skill",
 				Content:     []byte("# My Skill"),
 			},
+			wantCode: connect.CodeInvalidArgument,
 		},
 		{
 			name: "invalid name",
@@ -254,7 +264,7 @@ func TestRegistryService_GetSkillContent(t *testing.T) {
 		Name:        "my-skill",
 		Version:     "1.0.0",
 		Description: "A useful skill",
-		Content:     []byte("# My Skill\nContent here"),
+		Content:     skillMd("my-skill", "# My Skill\nContent here"),
 	}))
 	if err != nil {
 		t.Fatalf("setup publish: %v", err)
@@ -322,7 +332,7 @@ func TestRegistryService_GetSkillContent_Unauthenticated(t *testing.T) {
 		Name:        "my-skill",
 		Version:     "1.0.0",
 		Description: "A useful skill",
-		Content:     []byte("# My Skill"),
+		Content:     skillMd("my-skill", "# My Skill"),
 	}))
 	if err != nil {
 		t.Fatalf("setup publish: %v", err)
@@ -361,11 +371,16 @@ func TestPublishSkill_LegacySingleFileStillAccepted(t *testing.T) {
 	svc := registry.NewService(store.NewMemory(nil), registry.WithLimits(skillpkg.DefaultLimits()))
 	ctx := auth.WithClaims(context.Background(), &auth.Claims{Subject: "user-123", Email: "user@example.com"})
 	_, err := svc.PublishSkill(ctx, connect.NewRequest(&skillsctlv1.PublishSkillRequest{
-		Name: "demo", Version: "0.1.0", Description: "d", Content: []byte("# SKILL.md\n"),
+		Name: "demo", Version: "0.1.0", Description: "d", Content: skillMd("demo", "# SKILL.md\n"),
 	}))
 	if err != nil {
 		t.Fatalf("legacy single-file publish failed: %v", err)
 	}
+}
+
+// skillMd returns SKILL.md content with the frontmatter publishing requires.
+func skillMd(name, body string) []byte {
+	return []byte("---\nname: " + name + "\ndescription: Test skill.\n---\n" + body)
 }
 
 func buildTarGzNoSkillMd(t *testing.T) []byte {

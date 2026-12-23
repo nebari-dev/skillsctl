@@ -117,7 +117,7 @@ func TestIntegration_PublishAndRetrieve(t *testing.T) {
 		Description: "Integration test skill",
 		Tags:        []string{"test", "go"},
 		Changelog:   "Initial release",
-		Content:     []byte("# Integration Test\n\nThis is the content."),
+		Content:     []byte("---\nname: integration-test\ndescription: Test skill.\n---\n# Integration Test\n\nThis is the content."),
 	}))
 	if err != nil {
 		t.Fatalf("PublishSkill v1.0.0: %v", err)
@@ -170,7 +170,7 @@ func TestIntegration_PublishAndRetrieve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSkillContent: %v", err)
 	}
-	if string(contentResp.Msg.Content) != "# Integration Test\n\nThis is the content." {
+	if string(contentResp.Msg.Content) != "---\nname: integration-test\ndescription: Test skill.\n---\n# Integration Test\n\nThis is the content." {
 		t.Errorf("content: got %q", string(contentResp.Msg.Content))
 	}
 
@@ -204,7 +204,7 @@ func TestIntegration_PublishAndRetrieve(t *testing.T) {
 		Version:     "2.0.0",
 		Description: "Updated description",
 		Tags:        []string{"test", "go", "v2"},
-		Content:     []byte("# V2"),
+		Content:     []byte("---\nname: integration-test\ndescription: Test skill.\n---\n# V2"),
 	}))
 	if err != nil {
 		t.Fatalf("PublishSkill v2.0.0: %v", err)
@@ -230,8 +230,8 @@ func TestIntegration_PublishAndRetrieve(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetSkillContent latest: %v", err)
 	}
-	if string(latestResp.Msg.Content) != "# V2" {
-		t.Errorf("latest content: got %q, want %q", string(latestResp.Msg.Content), "# V2")
+	if string(latestResp.Msg.Content) != "---\nname: integration-test\ndescription: Test skill.\n---\n# V2" {
+		t.Errorf("latest content: got %q, want %q", string(latestResp.Msg.Content), "---\nname: integration-test\ndescription: Test skill.\n---\n# V2")
 	}
 
 	// Step 9: Duplicate version - should fail.
@@ -239,7 +239,7 @@ func TestIntegration_PublishAndRetrieve(t *testing.T) {
 		Name:        "integration-test",
 		Version:     "1.0.0",
 		Description: "dup",
-		Content:     []byte("dup"),
+		Content:     []byte("---\nname: integration-test\ndescription: Test skill.\n---\ndup"),
 	}))
 	if err == nil {
 		t.Fatal("expected duplicate version error")

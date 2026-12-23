@@ -79,6 +79,9 @@ func (s *Service) PublishSkill(ctx context.Context, req *connect.Request[skillsc
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
 	}
+	if err := skillpkg.CheckFrontmatter(msg.Content, msg.Name); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 
 	digest := skillpkg.Digest(msg.Content)
 

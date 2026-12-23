@@ -39,10 +39,8 @@ Use the CLI:
     skillsctl explore show <name>          # skill details
     skillsctl install <name>               # install latest version
     skillsctl install <name>@1.0.0         # install specific version
-    skillsctl publish --name my-skill \
-      --version 1.0.0 \
-      --description "My skill" \
-      --dir ./my-skill                    # publish a skill directory
+    skillsctl publish --dir ./my-skill \
+      --version 1.0.0                     # publish a skill directory
     skillsctl auth login                   # authenticate (production servers)
 
 ## Architecture

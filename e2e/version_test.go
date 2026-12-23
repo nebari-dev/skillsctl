@@ -14,8 +14,8 @@ import (
 func TestVersionLifecycle(t *testing.T) {
 	r := newRunner(t)
 	name := skillName(t, "versions")
-	contentV1 := "---\nname: version-test\n---\nVersion 1 content."
-	contentV2 := "---\nname: version-test\n---\nVersion 2 content."
+	contentV1 := testutil.SkillMd(name, "Version 1 content.")
+	contentV2 := testutil.SkillMd(name, "Version 2 content.")
 
 	// Publish two versions.
 	testutil.PublishSkill(t, r, name, "1.0.0", contentV1)
