@@ -8,7 +8,7 @@ SkillsCtl ships a Helm chart for deploying the registry server to Kubernetes.
 
 - Kubernetes 1.24 or later
 - Helm 3.10 or later
-- A storage class that supports `ReadWriteOnce`
+- A storage class backed by block or node-local storage. NFS-based classes such as EFS do not work, even with `ReadWriteOnce`
 
 ## Install
 
@@ -47,7 +47,7 @@ kubectl exec -it deploy/skillsctl -- wget -qO- localhost:8080/healthz
 
 ## Configuration values
 
-Pass values with `--set` or a `values.yaml` file (`helm install SkillsCtl nebari/skillsctl -f values.yaml`).
+Pass values with `--set` or a `values.yaml` file (`helm install skillsctl nebari/skillsctl -f values.yaml`).
 
 ### Image
 
@@ -97,7 +97,7 @@ Set `oidc.issuerURL` and `oidc.clientID` to enable authentication. See [Configur
 |-------|---------|-------------|
 | `ingress.enabled` | `false` | Create an Ingress resource |
 | `ingress.className` | `""` | Ingress class name |
-| `ingress.hostname` | `""` | Hostname for the Ingress rule |
+| `ingress.hosts` | `skillsctl.example.com` | List of hosts, each with `host` and `paths` |
 | `ingress.tls` | `[]` | TLS configuration |
 
 If you are running on a Nebari cluster, use the [NebariApp integration](/server/nebari/) instead of enabling Ingress.
@@ -128,7 +128,11 @@ oidc:
 ingress:
   enabled: true
   className: nginx
-  hostname: skills.example.com
+  hosts:
+    - host: skills.example.com
+      paths:
+        - path: /
+          pathType: Prefix
   tls:
     - secretName: skillsctl-tls
       hosts:
@@ -136,28 +140,33 @@ ingress:
 ```
 
 ```bash
-helm install SkillsCtl nebari/skillsctl -f values-prod.yaml
+helm install skillsctl nebari/skillsctl -f values-prod.yaml
 ```
 
 ## High availability
 
 The server runs as a single replica. Its SQLite database uses WAL mode, which depends on shared memory between processes on one host and [does not work over a network filesystem](https://sqlite.org/wal.html#overview). Several pods sharing a `ReadWriteMany` volume risk lock errors and database corruption, for reads as well as writes, so the chart rejects `replicaCount` above 1.
 
-Upgrades stop the old pod before starting the new one, so expect a short interruption. If a node fails, Kubernetes reschedules the pod once the volume can attach elsewhere. Back up the volume to protect against losing it.
+Upgrades replace the pod without starting a second one alongside it, so expect a short interruption. The new pod can still start while the old one is shutting down. If your storage driver supports it, set `persistence.accessMode: ReadWriteOncePod` on a new install to rule that overlap out.
 
-If you previously ran several replicas on a `ReadWriteMany` volume, set `replicaCount: 1` before upgrading the chart. You can keep the existing volume, but storage local to one node at a time (`ReadWriteOnce`) is the supported setup.
+If a node fails, Kubernetes reschedules the pod once the volume can attach elsewhere. Back up the volume to protect against losing it.
+
+If you followed earlier versions of this page and run several replicas on a `ReadWriteMany` volume:
+
+1. Set `replicaCount: 1` and keep your existing `persistence` values. The volume claim is immutable, so changing its access mode or storage class makes `helm upgrade` fail.
+2. Plan a move to block or node-local storage. That needs a new volume and a copy of the database file, taken while the server is stopped.
 
 ## Upgrading
 
 ```bash
 helm repo update
-helm upgrade SkillsCtl nebari/skillsctl -f values.yaml
+helm upgrade skillsctl nebari/skillsctl -f values.yaml
 ```
 
 ## Uninstalling
 
 ```bash
-helm uninstall SkillsCtl
+helm uninstall skillsctl
 ```
 
 The PVC is retained due to `helm.sh/resource-policy: keep`. Delete it manually if you want to remove all data.

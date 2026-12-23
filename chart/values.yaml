@@ -24,8 +24,10 @@ service:
 persistence:
   enabled: true
   storageClassName: ""  # uses cluster default if empty
-  # Upgrades stop the old pod before starting the new one, whatever the access
-  # mode, so that two pods never share the database. Expect a brief gap.
+  # Use storage local to one node (block or local volumes), not NFS or EFS:
+  # SQLite WAL does not work on network filesystems. Upgrades replace the pod
+  # without surging, so expect a brief gap. ReadWriteOncePod, where the storage
+  # driver supports it, also guarantees that two pods never share the database.
   accessMode: ReadWriteOnce
   size: 1Gi
   mountPath: /data

@@ -48,7 +48,7 @@ Publishing requires an authenticated OIDC token. In production deployments with 
 
 ### Audit trail
 
-The database records who published each version (`published_by`). This is the email claim of the user at publish time. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history.
+The database records who published each version (`published_by`). This is the email claim of the user at publish time, and it is empty when the token has no `email` claim, so make sure your OIDC client includes the `email` scope. The `GetSkill` API returns it with each version, so any authenticated user can audit a skill's publish history.
 
 ## Limitations and what is not solved
 

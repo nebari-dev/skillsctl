@@ -10,11 +10,14 @@ metadata:
 spec:
   replicas: {{ .Values.replicaCount }}
   {{- if .Values.persistence.enabled }}
-  # Two pods must never have the database open at once, so the old pod stops
-  # before the new one starts. A ReadWriteOnce volume would otherwise deadlock
-  # the rollout, and on ReadWriteMany a surge would let two pods share a SQLite
-  # WAL database, which risks corruption. It also stops an older pod from
-  # seeding skills under the newer release's version.
+  # Never surge: two pods must not have the database open at once. On a
+  # ReadWriteOnce volume a surge deadlocks the rollout, and on ReadWriteMany it
+  # lets two pods share a SQLite WAL database, which risks corruption. It would
+  # also let an older pod seed skills under the newer release's version.
+  #
+  # This removes the deliberate overlap but does not guarantee exclusivity: the
+  # new pod can start while the old one is still terminating. Only the
+  # ReadWriteOncePod access mode enforces that.
   #
   # This is expressed as RollingUpdate rather than Recreate on purpose. The API
   # server defaults spec.strategy.rollingUpdate and no field manager owns it, so
