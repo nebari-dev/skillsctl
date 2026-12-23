@@ -198,10 +198,11 @@ ingress:
 
 ```bash
 oc create configmap skillsctl-ca --from-file=ca.crt=internal-ca.pem
+oc create secret tls skillsctl-tls --cert=tls.crt --key=tls.key
 helm install skillsctl nebari/skillsctl -f values-openshift.yaml
 ```
 
-OpenShift creates a Route from the Ingress, using the certificate in `skillsctl-tls`. Leave out `caBundle` if your OIDC provider uses a publicly trusted certificate.
+OpenShift creates a Route from the Ingress, using the certificate in `skillsctl-tls`. It creates no Route while that secret is missing. Leave out `caBundle` if your OIDC provider uses a publicly trusted certificate.
 
 ## High availability
 
@@ -222,6 +223,8 @@ If you followed earlier versions of this page and run several replicas on a `Rea
 helm repo update
 helm upgrade skillsctl nebari/skillsctl -f values.yaml
 ```
+
+Do not use `--reuse-values`. It leaves out values that a newer chart adds, and the chart stops with an error when they are missing. `--reset-then-reuse-values` (Helm 3.14 or later) works.
 
 ## Uninstalling
 
