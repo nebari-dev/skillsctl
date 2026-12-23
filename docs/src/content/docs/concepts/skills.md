@@ -49,7 +49,7 @@ The SkillsCtl registry stores skills and their versions centrally so they can be
 
 The registry tracks:
 
-- Skill metadata: name, description, tags, owner, install count
+- Skill metadata: name, description, tags, owner
 - Version history: all published versions, changelogs, SHA-256 digests
 - Skill content: the skill directory for each version, packaged as a deterministic tar.gz and stored as a BLOB (legacy single-file skills are stored as raw Markdown)
 

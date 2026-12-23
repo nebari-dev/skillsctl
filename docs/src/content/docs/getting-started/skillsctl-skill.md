@@ -63,7 +63,7 @@ You: Yes, install it.
 
 Claude: $ skillsctl install code-review
 
-  Installed code-review@1.3.0 to /home/you/.claude/skills/code-review.md
+  Installed code-review@1.3.0 to /home/you/.claude/skills/code-review
 
   The code-review skill is installed. Start a new session and it will be active.
 ```
@@ -90,13 +90,12 @@ Claude: $ skillsctl publish \
     --tag infra \
     --changelog "initial release"
 
-  Published terraform-modules@1.0.0
-  Digest: sha256:...
+  Published terraform-modules@1.0.0 (sha256:...)
 ```
 
 ## How the bootstrap works
 
-Skills are just Markdown files in `~/.claude/skills/`. The SkillsCtl skill is itself a skill in the registry - there is nothing special about it. This creates a clean bootstrap:
+Skills are just directories with a `SKILL.md` file in `~/.claude/skills/`. The SkillsCtl skill is itself a skill in the registry - there is nothing special about it. This creates a clean bootstrap:
 
 1. Install SkillsCtl (the CLI)
 2. Run `skillsctl install skillsctl-usage` (the skill)

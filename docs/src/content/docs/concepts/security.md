@@ -66,10 +66,6 @@ Skills are natural language. There is no static analyzer that can reliably detec
 
 The fundamental trust model is: you trust the skill's content as much as you trust its publisher. Ownership enforcement tells you who published a skill. It does not tell you whether that person has good intentions or whether their account has been compromised.
 
-### No refresh token handling
-
-The CLI does not handle OIDC refresh tokens. Expired tokens require re-authentication. This is a usability limitation rather than a security risk, but it means users may interact with the server using older sessions than ideal.
-
 ### Dev mode has no access controls
 
 When the server runs with `DEV_MODE=true` and no OIDC configuration, all requests are accepted and any user can publish to any skill. Dev mode should never be exposed on a network accessible to untrusted users.

@@ -42,7 +42,9 @@ The default install creates:
 
 ```bash
 kubectl get pods -l app.kubernetes.io/name=skillsctl
-kubectl exec -it deploy/skillsctl -- wget -qO- localhost:8080/healthz
+kubectl port-forward svc/skillsctl 8080:80 &
+curl --retry 5 --retry-connrefused localhost:8080/healthz
+kill %1
 ```
 
 ## Configuration values
@@ -163,6 +165,7 @@ ingress:
 ```
 
 ```bash
+kubectl create secret tls skillsctl-tls --cert=tls.crt --key=tls.key
 helm install skillsctl nebari/skillsctl -f values-prod.yaml
 ```
 

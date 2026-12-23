@@ -90,7 +90,7 @@ The directory is packaged into a deterministic tar.gz before upload. The server 
 On success:
 
 ```
-Published sql-writer@1.0.0 (sha256:c4e8f2a1b3d567890abcdef1234567890abcdef1234567890abcdef1234567890)
+Published sql-writer@1.0.0 (sha256:4ec7c53222c8a758c722e2111541035ce700d5ae7bd0898c5f1b1a743e6450fd)
 ```
 
 The digest is printed inline. Save it if you want to share a verified install command with your team.

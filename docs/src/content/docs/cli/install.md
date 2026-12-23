@@ -30,7 +30,7 @@ skillsctl install git-conventional
 ```
 
 ```
-Installed git-conventional@1.2.0 to /home/you/.claude/skills/git-conventional/SKILL.md
+Installed git-conventional@1.2.0 to /home/you/.claude/skills/git-conventional
 ```
 
 Install a specific version:
@@ -40,7 +40,7 @@ skillsctl install git-conventional@1.1.0
 ```
 
 ```
-Installed git-conventional@1.1.0 to /home/you/.claude/skills/git-conventional/SKILL.md
+Installed git-conventional@1.1.0 to /home/you/.claude/skills/git-conventional
 ```
 
 Install with digest verification:
@@ -58,7 +58,7 @@ skillsctl install git-conventional --skills-dir /tmp/test-skills
 ```
 
 ```
-Installed git-conventional@1.2.0 to /tmp/test-skills/git-conventional/SKILL.md
+Installed git-conventional@1.2.0 to /tmp/test-skills/git-conventional
 ```
 
 Install into the current project (writes to `./.claude/skills/`):
@@ -68,7 +68,7 @@ skillsctl install git-conventional --project
 ```
 
 ```
-Installed git-conventional@1.2.0 to ./.claude/skills/git-conventional/SKILL.md
+Installed git-conventional@1.2.0 to ./.claude/skills/git-conventional
 ```
 
 Install into a specific project directory:
@@ -78,7 +78,7 @@ skillsctl install git-conventional --project=/path/to/repo
 ```
 
 ```
-Installed git-conventional@1.2.0 to /path/to/repo/.claude/skills/git-conventional/SKILL.md
+Installed git-conventional@1.2.0 to /path/to/repo/.claude/skills/git-conventional
 ```
 
 ## Multi-file skills
