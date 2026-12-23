@@ -22,7 +22,8 @@ var ErrDigestMismatch = errors.New("digest mismatch")
 // This is the data abstraction layer between database implementations and
 // application logic. All database access flows through this interface.
 //
-// Implementations: Memory (dev/test), SQLite (production).
+// Implementations: Memory (dev/test) and sqlstore (production). See the package
+// documentation for how a database is chosen.
 type Repository interface {
 	ListSkills(ctx context.Context, tags []string, sourceFilter skillsctlv1.SkillSource, pageSize int32, pageToken string) ([]*skillsctlv1.Skill, string, error)
 	GetSkill(ctx context.Context, name string) (*skillsctlv1.Skill, []*skillsctlv1.SkillVersion, error)
